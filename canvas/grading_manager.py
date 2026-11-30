@@ -59,6 +59,12 @@ class GradingManager:
             grade_old = self.grades[user_id]
             grade_new = grading.grade
 
+            # Temporary fix for #114.
+            if grade_old == "complete":
+                grade_old = 1
+            elif grade_old == "incomplete":
+                grade_old = 0
+
             # Grades are strings in Canvas.
             if grade_new is not None:
                 grade_new = str(grade_new)
