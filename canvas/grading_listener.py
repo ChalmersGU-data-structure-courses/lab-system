@@ -29,11 +29,10 @@ class CanvasGradingLabUpdateListener[GroupId, Outcome](
         self.logger = logger
         self.lab = lab
 
-        assignment_name = self.lab.config.canvas_assignment_name
-        assert assignment_name is not None
+        assert self.lab.config.canvas_assignment is not None
         self.grading_manager = canvas.grading_manager.GradingManager(
             self.course.canvas_course,
-            assignment_name,
+            self.lab.config.canvas_assignment,
         )
 
     @property

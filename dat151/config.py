@@ -25,6 +25,7 @@ import util.enum
 import util.print_parse
 import util.this_dir
 from lab_interfaces import (
+    CanvasAssignmentConfig,
     CanvasSync,
     CourseConfig,
     DefaultLabId,
@@ -58,7 +59,7 @@ class Outcome(util.enum.EnumSpec[OutcomeSpec]):
         name="incomplete",
         color="red",
         as_cell=0,
-        canvas_grade=0,
+        canvas_grade="incomplete",
     )
     IN_PERSON_EXAMINATION = OutcomeSpec.smart(
         name="in-person-examination",
@@ -70,7 +71,7 @@ class Outcome(util.enum.EnumSpec[OutcomeSpec]):
         name="pass",
         color="green",
         as_cell=1,
-        canvas_grade=1,
+        canvas_grade="complete",
     )
 
     def __str__(self) -> str:
@@ -155,6 +156,10 @@ def lab_item(
 
     path = util.this_dir.this_dir.parent / "lab-sources" / str(id)
     name_semantic = (path / "name").read_text().strip()
+    canvas_assignment = CanvasAssignmentConfig(
+        name_or_id=f"{lab_id.name.print(id)}: Canvas mirror",
+        validate_grade=outcomes.canvas_grade_validator(),
+    )
     lab_config = LabConfig(
         path_source=path,
         name_semantic=name_semantic,
@@ -165,7 +170,7 @@ def lab_item(
         has_solution=True,
         request_handlers=dict(request_handlers()),
         refresh_period=datetime.timedelta(minutes=refresh_minutes),
-        canvas_assignment_name=f"{lab_id.name.print(id)}: Canvas mirror",
+        canvas_assignment=canvas_assignment,
     )
     return (id, lab_config)
 

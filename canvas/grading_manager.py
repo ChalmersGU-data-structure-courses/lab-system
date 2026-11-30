@@ -2,6 +2,7 @@ import functools
 import logging
 
 import canvas.client_rest as module_canvas_client_rest
+import lab_interfaces
 
 _logger = logging.getLogger(__name__)
 
@@ -9,6 +10,7 @@ _logger = logging.getLogger(__name__)
 class GradingManager:
     logger: logging.Logger
     course: module_canvas_client_rest.Course
+    config: lab_interfaces.CanvasAssignmentConfig
     assignment: module_canvas_client_rest.Assignment
 
     @property
@@ -21,33 +23,37 @@ class GradingManager:
                 return assignment.id
         return None
 
-    def get_id(self, name_or_id: int | str) -> int:
-        if isinstance(name_or_id, int):
-            return name_or_id
+    @functools.cached_property
+    def id(self) -> int:
+        if isinstance(self.config.name_or_id, int):
+            return self.config.name_or_id
 
+        assert isinstance(self.config.name_or_id, str)
         for use_cache in [True, False]:
-            id = self.find_assignment(name_or_id, use_cache)
+            id = self.find_assignment(self.config.name_or_id, use_cache)
             if id is not None:
                 return id
 
-        raise RuntimeError(f"No Canvas assignment with name {name_or_id}")
+        raise RuntimeError(f"No Canvas assignment with name {self.config.name_or_id}")
 
     def __init__(
         self,
         course: module_canvas_client_rest.Course,
-        name_or_id: int | str,
+        config: lab_interfaces.CanvasAssignmentConfig,
         logger: logging.Logger = _logger,
     ):
         self.logger = logger
         self.course = course
-        self.assignment = module_canvas_client_rest.Assignment(
-            self.course,
-            self.get_id(name_or_id),
-        )
+        self.config = config
+        self.assignment = module_canvas_client_rest.Assignment(self.course, self.id)
 
     @functools.cached_property
     def grades(self) -> dict[int, module_canvas_client_rest.Grade]:
-        return self.assignment.get_grades()
+        """This validates the grades according to the configuration."""
+        grades = self.assignment.get_grades()
+        for grade in grades.values():
+            self.config.validate_grade(grade)
+        return grades
 
     def update(self, grades: dict[int, module_canvas_client_rest.Grading]):
         for user_id, grading in grades.items():
@@ -58,17 +64,6 @@ class GradingManager:
 
             grade_old = self.grades[user_id]
             grade_new = grading.grade
-
-            # Temporary fix for #114.
-            if grade_old == "complete":
-                grade_old = "1"
-            elif grade_old == "incomplete":
-                grade_old = "0"
-
-            # Grades are strings in Canvas.
-            if grade_new is not None:
-                grade_new = str(grade_new)
-
             if not grade_new == grade_old:
                 if not grade_old is None:
                     self.logger.warn(
