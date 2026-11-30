@@ -61,9 +61,9 @@ class GradingManager:
 
             # Temporary fix for #114.
             if grade_old == "complete":
-                grade_old = 1
+                grade_old = "1"
             elif grade_old == "incomplete":
-                grade_old = 0
+                grade_old = "0"
 
             # Grades are strings in Canvas.
             if grade_new is not None:
