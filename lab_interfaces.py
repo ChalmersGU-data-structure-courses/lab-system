@@ -356,17 +356,43 @@ class DefaultOutcome(util.enum.EnumSpec[OutcomeSpec]):
         name="incomplete",
         color="red",
         as_cell=0,
-        canvas_grade=0,
+        canvas_grade="incomplete",
     )
     PASS = OutcomeSpec.smart(
         name="pass",
         color="green",
         as_cell=1,
-        canvas_grade=1,
+        canvas_grade="complete",
     )
 
     def __str__(self) -> str:
         raise RuntimeError("attempted to convert outcome to string - possible bug?")
+
+
+@dataclasses.dataclass(frozen=True, kw_only=True)
+class CanvasAssignmentConfig:
+    """
+    Configuration of a synced assignment on Canvas.
+    The lab system posts grading outcomes as gradings with a comment linking to GitLab.
+    """
+
+    name_or_id: str | int
+    """
+    Name od Canvas id of the Canvas assignment.
+    The lab system uses this to find the assignment.
+    """
+
+    validate_grade: Callable[canvas.client_rest.Grade, None]
+    """
+    Validate a Canvas grade.
+    This should raise an exception if the argument is not a possible grade.
+
+    Given an outcomes configuration `oc: OutcomesConfig`, you can construct this using `oc.canvas_grade_validator()`.
+
+    Note:
+    The Canvas REST API returns integer and floating point grades as strings.
+    The lab system converts those to their native types before this function is called.
+    """
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
@@ -392,12 +418,23 @@ class OutcomesConfig[Outcome]:
     The label specification for key None corresponds to the waiting-for-grading state.
     """
 
-    canvas_grade: Mapping[Outcome, int | None]
+    canvas_grade: Mapping[Outcome, canvas.client_rest.Grade]
     """
-    Mapping from outcomes to grades in a Canvas assignment.
+    Formats an outcome as a Canvas assignment grade.
     A value of None corresponds to a missing grade.
     Use this if you do not want failing grades to show up on Canvas.
     """
+
+    def canvas_grade_validator(self) -> Callable[canvas.client_rest.Grade, None]:
+        possible_grades = frozenset([None]) | frozenset(self.canvas_grade.values())
+
+        def validate_grade(grade: canvas.client_rest.Grade) -> None:
+            if not grade in possible_grades:
+                raise ValueError(
+                    f"unrecognized Canvas grade {grade} of type {type(grade)}"
+                )
+
+        return validate_grade
 
     default_waiting_for_grading: ClassVar[OutcomeSpec] = OutcomeSpec.smart(
         "waiting-for-grading", "yellow"
@@ -828,13 +865,14 @@ class LabConfig[GroupId, Outcome, Variant]:
     Required if the grading spreadsheet is enabled in the course configuration.
     """
 
-    canvas_assignment_name: str | None = None
+    canvas_assignment: CanvasAssignmentConfig | None = None
     """
-    Optional name of a Canvas assignment used to mirror outcomes.
+    Optional configuration of a Canvas assignment used to mirror outcomes.
+    At the moment, you have to create this assignment manually.
     The assignment should:
     * be individual (not using a group set),
     * have submissions disabled,
-    * have points configured in correspondence with outcomes_config.canvas_grade.
+    * have points configured in correspondence with canvas_assignment.validate_grade.
     """
 
     def branch_problem(self, variant) -> str:

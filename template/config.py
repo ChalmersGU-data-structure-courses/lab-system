@@ -26,6 +26,7 @@ import util.enum
 import util.print_parse
 import util.this_dir
 from lab_interfaces import (
+    CanvasAssignmentConfig,
     CanvasSync,
     CourseConfig,
     DefaultLabId,
@@ -175,6 +176,12 @@ def ACTION_EXAMPLE_lab_item(
 
     path = util.this_dir.this_dir.parent / "labs" / "labs" / folder
     name_semantic = (path / "name").read_text().strip()
+
+    canvas_assignment = CanvasAssignmentConfig(
+        name_or_id=f"{lab_id.name.print(id)}: Canvas mirror",
+        validate_grade=outcomes.canvas_grade_validator(),
+    )
+
     lab_config = LabConfig(
         path_source=path,
         name_semantic=name_semantic,
@@ -185,7 +192,7 @@ def ACTION_EXAMPLE_lab_item(
         has_solution=True,
         request_handlers=request_handlers,
         refresh_period=datetime.timedelta(minutes=refresh_minutes),
-        canvas_assignment_name=f"{lab_id.name.print(id)}: {name_semantic}",
+        canvas_assignment=canvas_assignment,
     )
     return (id, lab_config)
 
