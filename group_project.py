@@ -6,6 +6,7 @@ import logging
 import shlex
 import subprocess
 from pathlib import PurePosixPath
+from typing import ClassVar
 
 import git
 import gitlab
@@ -526,6 +527,8 @@ class RequestAndResponses:
             force=True,
         )
 
+    MAX_ISSUE_DESCRIPTION_SIZE: ClassVar[int] = 64 * 1024
+
     def post_response_issue(
         self,
         response_key,
@@ -548,6 +551,19 @@ class RequestAndResponses:
         # Make sure title_data is a dictionary and fill in request name.
         title_data = dict(title_data)
         title_data["tag"] = self.request_name
+
+        # Truncate huge descriptions
+        if len(description) > RequestAndResponses.MAX_ISSUE_DESCRIPTION_SIZE:
+            self.logger.warning(
+                "Issue description is too long and has to be truncated. "
+                f"Original description size: {len(description)}"
+            )
+
+            description = description[: RequestAndResponses.MAX_ISSUE_DESCRIPTION_SIZE]
+            description = (
+                "⚠️ This message was too long and has been truncated ⚠️\n\n"
+                + description
+            )
 
         # Post the issue.
         title = self.handler_data.handler.response_titles[response_key].print(
@@ -972,7 +988,18 @@ class GroupProject[Variant]:
                 self.get.save()
 
                 self.get = gitlab_.tools.wait_for_fork(self.gl, self.get)
-                outer.lab.configure_student_project(self.get, outer.is_solution)
+
+                project = self.get
+                outer.logger.debug(
+                    f"Configuring student project {project.path_with_namespace}"
+                )
+                outer.protect_tags()
+                outer.logger.debug("Setting up protected branches")
+                gitlab_.tools.delete_protected_branches(project)
+                for variant in outer.lab.config.variants.variants:
+                    gitlab_.tools.protect_branch(
+                        project, outer.lab.config.branch_problem(variant)
+                    )
 
                 outer.repo_add_remote()
 
@@ -996,6 +1023,25 @@ class GroupProject[Variant]:
             path=self.gitlab_path,
             name=self.name,
             logger=self.logger,
+        )
+
+    def protect_tags(self):
+        """
+        Should only be needed for solution projects if we protect tags in the primary project.
+        Protected tags are inherited by forking.
+        """
+        self.logger.debug("Protecting tags")
+
+        def patterns():
+            if not self.is_solution:
+                for request_handler in self.lab.config.request_handlers.values():
+                    yield from request_handler.request_matcher.protection_patterns
+
+        gitlab_.tools.protect_tags(
+            self.gl,
+            self.project.lazy,
+            patterns(),
+            delete_existing=self.is_solution,
         )
 
     # TODO: parametrize over submission tag printing.
@@ -1982,7 +2028,10 @@ class GroupProject[Variant]:
             merge_request["author_id"],
             merge_request["title"],
         )
-        self.logger.info(variant)
+        self.logger.debug(
+            "webhook event variant %s",
+            self.lab.config.variants.name.print(variant),
+        )
         if variant is None:
             return
 
@@ -1993,8 +2042,7 @@ class GroupProject[Variant]:
                 attrs["action"] == "create" and attrs["note"].startswith("!info ")
             ) or attrs["action"] == "update"
 
-        self.logger.info(list(checks()))
-
+        self.logger.debug(f"webhook checks {list(checks())}")
         if not all(checks()):
             return
 
