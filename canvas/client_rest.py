@@ -1,3 +1,4 @@
+import contextlib
 import dataclasses
 import functools
 import json
@@ -729,6 +730,22 @@ Grade = int | float | str | None
 """A grade of None means the submission is ungraded."""
 
 
+def parse_grade(grade: str | None) -> Grade:
+    """
+    Canvas returns grades as strings.
+    We use this ad-hoc function to work around this.
+    """
+    if isinstance(grade, int | float | None):
+        return grade
+    if not isinstance(grade, str):
+        raise ValueError(f"unexpected grade type {type(grade)} for {grade}")
+    with contextlib.suppress(ValueError):
+        return int(grade)
+    with contextlib.suppress(ValueError):
+        return float(grade)
+    return grade
+
+
 @dataclasses.dataclass
 class Grading:
     grade: Grade
@@ -764,7 +781,10 @@ class Assignment:
         submissions = self.canvas.get_list(
             [*self.endpoint, "submissions"], use_cache=False
         )
-        grades = {(submission.user_id, submission.grade) for submission in submissions}
+        grades = {
+            (submission.user_id, parse_grade(submission.grade))
+            for submission in submissions
+        }
         return util.general.sdict(grades)
 
     def set_grade(self, user_id: int, grading: Grading) -> Grade:

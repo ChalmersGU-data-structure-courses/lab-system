@@ -1084,10 +1084,10 @@ class Lab[LabId, GroupId, Variant]:
                 self.logger.info("Enabling live submissions table.")
                 yield LiveSubmissionsTableLabUpdateListener(self, deadline=deadline)
 
-            assignment_name = self.config.canvas_assignment_name
-            if assignment_name is not None:
+            assignment = self.config.canvas_assignment
+            if assignment is not None:
                 self.logger.info(
-                    f"Enabling Canvas assignment synchronization with {assignment_name}."
+                    f"Enabling Canvas assignment synchronization with {assignment.name_or_id}."
                 )
                 yield CanvasGradingLabUpdateListener(self)
 
