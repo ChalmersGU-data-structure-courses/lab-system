@@ -26,6 +26,7 @@ import util.enum
 import util.print_parse
 import util.this_dir
 from lab_interfaces import (
+    CanvasAssignmentConfig,
     CanvasSync,
     CourseConfig,
     DefaultLabId,
@@ -97,6 +98,10 @@ def lab_item(
     else:
         request_handlers["submission"] = handlers.general.SubmissionHandlerStub()
 
+    canvas_assignment = CanvasAssignmentConfig(
+        name_or_id=f"{lab_id.name.print(id)}: {name}",
+        validate_grade=outcomes.canvas_grade_validator(),
+    )
     lab_config = LabConfig(
         path_source=path,
         name_semantic=name,
@@ -107,7 +112,7 @@ def lab_item(
         report_key="report" if robo else None,
         request_handlers=request_handlers,
         refresh_period=refresh_period,
-        canvas_assignment_name=f"{lab_id.name.print(id)}: {name}",
+        canvas_assignment=canvas_assignment,
         canvas_sync=canvas_sync,
     )
     return (id, lab_config)
@@ -135,12 +140,7 @@ labs: list[tuple[LabId, LabConfig]] = [
 # Course
 # ------
 
-gitlab_path = (
-    PurePosixPath()
-    / "courses"
-    / "advanced-python"
-    / "2026"
-)
+gitlab_path = PurePosixPath() / "courses" / "advanced-python" / "2026"
 
 course: CourseConfig
 course = CourseConfig(
@@ -150,7 +150,9 @@ course = CourseConfig(
     canvas_grading_path=PurePosixPath() / "lab-system",
     gitlab_path=gitlab_path,
     gitlab_path_graders=gitlab_path / "graders",
-    grading_spreadsheet=grading_sheet.config.ConfigExternal(spreadsheet="19xCh1lFZGzw8QsXzytMdA1x5P-ZTeYHsdt-nJuyVEbM"),
+    grading_spreadsheet=grading_sheet.config.ConfigExternal(
+        spreadsheet="19xCh1lFZGzw8QsXzytMdA1x5P-ZTeYHsdt-nJuyVEbM"
+    ),
     lab_id=lab_id,
     labs=dict(labs),
     webhook_netloc_listen=util.url.NetLoc(port=4299),

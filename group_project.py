@@ -1522,6 +1522,7 @@ class GroupProject[Variant]:
         if not author_id in self.course.lab_system_users:
             return None
 
+        title = title.removeprefix("Draft: ")
         with contextlib.suppress(ValueError):
             return self.lab.config.variants.submission_grading_title.parse(title)
 
