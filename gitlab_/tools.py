@@ -81,7 +81,7 @@ def wait_for_fork(gl, project, fork_poll_interval=0.5, check_immediately=True):
 
 def protect_tags(
     gl,
-    project_id,
+    project,
     patterns: list[str] | None = None,
     delete_existing=False,
     # pylint: disable-next=redefined-outer-name
@@ -90,7 +90,6 @@ def protect_tags(
     if patterns is None:
         patterns = []
 
-    project = gl.projects.get(project_id, lazy=True)
     if delete_existing or exist_ok:
         protected_prev = list_all(project.protectedtags)
     if delete_existing:

@@ -988,7 +988,18 @@ class GroupProject[Variant]:
                 self.get.save()
 
                 self.get = gitlab_.tools.wait_for_fork(self.gl, self.get)
-                outer.lab.configure_student_project(self.get, outer.is_solution)
+
+                project = self.get
+                outer.logger.debug(
+                    f"Configuring student project {project.path_with_namespace}"
+                )
+                outer.protect_tags()
+                outer.logger.debug("Setting up protected branches")
+                gitlab_.tools.delete_protected_branches(project)
+                for variant in outer.lab.config.variants.variants:
+                    gitlab_.tools.protect_branch(
+                        project, outer.lab.config.branch_problem(variant)
+                    )
 
                 outer.repo_add_remote()
 
@@ -1012,6 +1023,25 @@ class GroupProject[Variant]:
             path=self.gitlab_path,
             name=self.name,
             logger=self.logger,
+        )
+
+    def protect_tags(self):
+        """
+        Should only be needed for solution projects if we protect tags in the primary project.
+        Protected tags are inherited by forking.
+        """
+        self.logger.debug("Protecting tags")
+
+        def patterns():
+            if not self.is_solution:
+                for request_handler in self.lab.config.request_handlers.values():
+                    yield from request_handler.request_matcher.protection_patterns
+
+        gitlab_.tools.protect_tags(
+            self.gl,
+            self.project.lazy,
+            patterns(),
+            delete_existing=self.is_solution,
         )
 
     # TODO: parametrize over submission tag printing.
@@ -1999,7 +2029,7 @@ class GroupProject[Variant]:
             merge_request["title"],
         )
         self.logger.debug(
-            f"webhook event variant %s",
+            "webhook event variant %s",
             self.lab.config.variants.name.print(variant),
         )
         if variant is None:

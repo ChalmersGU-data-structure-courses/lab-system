@@ -875,35 +875,9 @@ class Lab[LabId, GroupId, Variant]:
             self.repo_command_push(self.repo, self.config.collection)
             self.repo_updated = False
 
-    def configure_student_project(self, project, is_solution):
-        """
-        BUG.
-        Gitlab seems to suffer from a race condition.
-        Sometimes, the deletion of the protected branches is not honored.
-        Adding a time delay after waiting for forking completion seems to avoid this.
-        TODO: add (configurable) time delay.
-        """
-        self.logger.debug(f"Configuring student project {project.path_with_namespace}")
-
-        def patterns():
-            if not is_solution:
-                for request_handler in self.config.request_handlers.values():
-                    yield from request_handler.request_matcher.protection_patterns
-
-        # Should only be needed for solution projects.
-        # Protected tags are inherited from primary project by forking.
-        self.logger.debug("Protecting tags")
-        gitlab_.tools.protect_tags(
-            self.gl,
-            project.id,
-            patterns(),
-            delete_existing=is_solution,
-        )
-
-        self.logger.debug("Setting up protected branches")
-        gitlab_.tools.delete_protected_branches(project)
-        for variant in self.config.variants.variants:
-            gitlab_.tools.protect_branch(project, self.config.branch_problem(variant))
+    def protect_tags(self):
+        for group in self.groups_known():
+            group.protect_tags()
 
     def unprotect_main_branches(
         self,
