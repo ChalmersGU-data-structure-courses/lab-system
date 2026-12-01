@@ -177,7 +177,7 @@ def lab_item(
 
 # ACTION for each lab, once ready to be published:
 # * Make sure the lab sources are ready in the specified folder.
-# * Cncomment the lab below.
+# * Uncomment the lab below.
 # * Run `course.lab[k].deploy_via_lab_sources_and_canvas()` (e.g., using `python -i prelude.py`).
 # * Check if the primary project on GitLab looks good.
 # * Set the canvas_sync argument for this lab and clear it for any previous group labs.
@@ -186,8 +186,8 @@ labs: list[tuple[LabId, LabConfig]] = [
     # fmt: off
     #        id has_tester canvas_sync refresh_minutes
     lab_item(1, True     , False    , 15),
-    lab_item(2, True     , True     , 15),
-    # lab_item(3, True     , False     , 15),
+    lab_item(2, True     , False    , 15),
+    lab_item(3, True     , True     , 15),
     # lab_item(4, True     , False     , 15),
     # fmt: on
 ]
