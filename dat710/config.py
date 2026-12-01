@@ -59,7 +59,23 @@ outcomes: OutcomesConfig[Outcome] = OutcomesConfig.from_enum_spec(Outcome)
 
 LabId = DefaultLabId
 
-lab_id = LabIdConfig()
+# Lab 99 is not a real lab: it holds the individual, ungraded property exercises
+# that use the Speculate tutor (sources generated from the speculate repository).
+# It is called "Speculate" instead of "Lab 99"; all other ids print as before.
+SPECULATE: LabId = 99
+
+
+def _speculate_special_case(pp, printed):
+    return util.print_parse.with_special_case(pp, SPECULATE, printed)
+
+
+_default_lab_id = LabIdConfig()
+
+lab_id = LabIdConfig(
+    full_id=_speculate_special_case(_default_lab_id.full_id, "speculate"),
+    name=_speculate_special_case(_default_lab_id.name, "Speculate"),
+    prefix=_speculate_special_case(_default_lab_id.prefix, "speculate-"),
+)
 
 # Tester class
 
@@ -109,7 +125,13 @@ def lab_item(
     name: str,
     canvas_sync: bool,
     refresh_minutes: int,
+    individual: bool = False,
+    robograding: bool = True,
 ) -> tuple[LabId, LabConfig]:
+    """
+    individual: one project per student instead of per Canvas lab group.
+    robograding: run the tester on tags; without it, tags are ignored.
+    """
     # Robograding handler that matches everything.
     testing_handler = Dat710Handler(
         tester_factory=testers.podman.LabTester.factory,
@@ -128,15 +150,19 @@ def lab_item(
     submission_handler = handlers.general.SubmissionHandlerStub()
     submission_handler.request_matcher = RegexRequestMatcher([], ".^")
 
+    request_handlers = {"submission": submission_handler}
+    if robograding:
+        request_handlers["testing"] = testing_handler
+
     path = util.this_dir.this_dir.parent / "labs" / str(id)
     lab_config = LabConfig(
         path_source=path,
         name_semantic=name,
-        group_set=group_set,
+        group_set=None if individual else group_set,
         canvas_sync=canvas_sync,
         outcomes=outcomes,
         grading_via_merge_request=None,
-        request_handlers={"submission": submission_handler, "testing": testing_handler},
+        request_handlers=request_handlers,
         refresh_period=datetime.timedelta(minutes=refresh_minutes),
         has_solution=True,
     )
@@ -155,6 +181,9 @@ labs: list[tuple[LabId, LabConfig]] = [
     lab_item(2, "Blackjack", False, 15),
     lab_item(3, "Tetris", True, 15),
     #    lab_item(4, "Simplify", False, 15),
+    # Keep last, so that a problem with it cannot hold up the setup of the real labs.
+    # Sources: run course/package.sh in the speculate repository (see labs/99/README.md).
+    #    lab_item(SPECULATE, "Property exercises", True, 15, individual=True, robograding=False),
 ]
 
 
