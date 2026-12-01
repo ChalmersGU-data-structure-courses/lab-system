@@ -207,7 +207,7 @@ course = CourseConfig(
     gitlab_path=gitlab_path,
     gitlab_path_graders=gitlab_path / "graders",
     grading_spreadsheet=grading_sheet.config.ConfigExternal(
-        spreadsheet="1phOUdj_IynVKPiEU6KtNqI3hOXwNgIycc-bLwgChmUs"
+        spreadsheet="1D8YjAlj3z2eLFBj1k8t7mJN8zHvhZ8qtLHNebyYKbWc"
     ),
     lab_id=lab_id,
     labs=dict(labs),
