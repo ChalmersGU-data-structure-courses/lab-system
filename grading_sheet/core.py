@@ -331,7 +331,7 @@ class GradingSheetData[LabId, GroupId, Outcome]:
         except util.general.UniquenessError as e:
             raise SheetParseException(
                 "unable to locate header row:"
-                f" {e.inflect_value()} {self.config.header.group} in column"
+                f" {e.inflect_value()} {self.config.header.group.print(())} in column"
                 f" {google_tools.sheets.numeral_unbounded.print(self.group_column)}"
             ) from None
 
