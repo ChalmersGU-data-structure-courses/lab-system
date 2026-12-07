@@ -188,7 +188,7 @@ labs: list[tuple[LabId, LabConfig]] = [
     lab_item(1, True     , False    , 15),
     lab_item(2, True     , False    , 15),
     lab_item(3, True     , True     , 15),
-    # lab_item(4, True     , False     , 15),
+    lab_item(4, True     , True     , 15),
     # fmt: on
 ]
 
