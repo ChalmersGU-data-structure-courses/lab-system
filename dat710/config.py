@@ -127,10 +127,13 @@ def lab_item(
     refresh_minutes: int,
     individual: bool = False,
     robograding: bool = True,
+    tries: int = Dat710Handler.tries,
 ) -> tuple[LabId, LabConfig]:
     """
     individual: one project per student instead of per Canvas lab group.
     robograding: run the tester on tags; without it, tags are ignored.
+    tries: number of tests per group; earlier responses count, so a change
+    applies at once (after a restart), also to groups that reached the limit.
     """
     # Robograding handler that matches everything.
     testing_handler = Dat710Handler(
@@ -144,6 +147,7 @@ def lab_item(
         dir_tester=Path() / "tester",
         machine_speed=1,
     )
+    testing_handler.tries = tries
     testing_handler.request_matcher = RegexRequestMatcher(["*"], ".*")
 
     # Stub submission handler that matches nothing.
@@ -179,7 +183,7 @@ def lab_item(
 labs: list[tuple[LabId, LabConfig]] = [
     lab_item(1, "Power to the People", False, 15),
     lab_item(2, "Blackjack", False, 15),
-    lab_item(3, "Tetris", False, 15),
+    lab_item(3, "Tetris", False, 15, tries=15),
     #    lab_item(4, "Simplify", False, 15),
     # Keep last, so that a problem with it cannot hold up the setup of the real labs.
     # Sources: run course/package.sh in the speculate repository (see labs/99/README.md).
