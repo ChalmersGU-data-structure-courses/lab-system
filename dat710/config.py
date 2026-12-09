@@ -179,11 +179,11 @@ def lab_item(
 labs: list[tuple[LabId, LabConfig]] = [
     lab_item(1, "Power to the People", False, 15),
     lab_item(2, "Blackjack", False, 15),
-    lab_item(3, "Tetris", True, 15),
+    lab_item(3, "Tetris", False, 15),
     #    lab_item(4, "Simplify", False, 15),
     # Keep last, so that a problem with it cannot hold up the setup of the real labs.
     # Sources: run course/package.sh in the speculate repository (see labs/99/README.md).
-    #    lab_item(SPECULATE, "Property exercises", True, 15, individual=True, robograding=False),
+    lab_item(SPECULATE, "Property exercises", True, 15, individual=True, robograding=False),
 ]
 
 
