@@ -128,12 +128,15 @@ def lab_item(
     individual: bool = False,
     robograding: bool = True,
     tries: int = Dat710Handler.tries,
+    feedback_suffixes: tuple[str, ...] = (".hs",),
 ) -> tuple[LabId, LabConfig]:
     """
     individual: one project per student instead of per Canvas lab group.
     robograding: run the tester on tags; without it, tags are ignored.
     tries: number of tests per group; earlier responses count, so a change
     applies at once (after a restart), also to groups that reached the limit.
+    feedback_suffixes: the files the generated feedback reviews (when they
+    differ from the skeleton), such as (".hs", ".md") for a prompts.md.
     """
     # Robograding handler that matches everything.
     testing_handler = Dat710Handler(
@@ -143,6 +146,7 @@ def lab_item(
             model="claude-haiku-5-5",
             # The guides treat lines over 80 and over 100 differently.
             line_length_limits=(80, 100),
+            suffixes=feedback_suffixes,
         ),
         dir_tester=Path() / "tester",
         machine_speed=1,
