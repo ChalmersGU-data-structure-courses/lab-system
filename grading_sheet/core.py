@@ -269,7 +269,7 @@ class GradingSheetData[LabId, GroupId, Outcome]:
             raise SheetMissing("no worksheet found")
 
         sheet = self.grading_spreadsheet.client_get(
-            ranges=self.grading_sheet.title,
+            ranges=[f"'{self.grading_sheet.title}'"],
             fields=(
                 "sheets(properties,data/rowData/values"
                 "(userEnteredValue,userEnteredFormat))"

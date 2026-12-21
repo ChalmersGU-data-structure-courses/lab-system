@@ -1308,7 +1308,7 @@ class Lab[LabId, GroupId, Variant]:
 
     @functools.cached_property
     def grading_sheet(self):
-        return self.course.grading_spreadsheet.ensure_grading_sheet(self)
+        return self.course.grading_spreadsheet.grading_sheets[self.id]
 
     def normalize_group_ids(self, group_ids=None):
         return (
