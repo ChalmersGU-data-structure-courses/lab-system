@@ -16,7 +16,7 @@ from typing import Callable
 
 import grading_sheet.config
 import handlers.java
-import handlers.python
+import handlers.general
 import handlers.variants
 import robograder_java
 import testers.general
@@ -25,6 +25,7 @@ import testers.podman
 import util.enum
 import util.print_parse
 import util.this_dir
+import util.url
 from lab_interfaces import (
     CanvasAssignmentConfig,
     CanvasSync,
@@ -131,19 +132,21 @@ def ACTION_EXAMPLE_lab_item(
             case Variant.JAVA:
                 return handlers.java.SubmissionHandler
             case Variant.PYTHON:
-                return handlers.python.SubmissionHandler
+                return handlers.general.SubmissionHandlerTesting
+        assert False
 
     def robograding_handler(v: Variant) -> type[handlers.general.RobogradingHandler]:
         if v == Variant.JAVA and grader_instead_of_tester:
             return handlers.java.RobogradingHandler
         return handlers.general.GenericTestingHandler
 
-    def tester_factory(v: Variant) -> Callable[..., testers.general.LabTester]:
+    def tester_factory(v: Variant) -> Callable[..., testers.general.LabTester | None]:
         match v:
             case Variant.JAVA:
                 return testers.java.LabTester.factory
             case Variant.PYTHON:
                 return testers.podman.LabTester.factory
+        assert False
 
     def params(v: Variant):
         if robo:

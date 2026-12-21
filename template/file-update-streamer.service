@@ -29,6 +29,7 @@ WorkingDirectory=%h/lab-system
 # * create the log directory to enable log rotation.
 ExecStart=%h/lab-system/file_update_streamer.py \
   --matcher COURSE_CODE/file-update-streamer/path-matcher.toml \
+  --passwords COURSE_CODE/file-update-streamer/passwords.toml \
   --bind :PORT \
   --cert-letsencrypt \
   --heartbeat 60 \
