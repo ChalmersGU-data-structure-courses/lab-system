@@ -34,6 +34,7 @@ from lab_interfaces import (
     OutcomesConfig,
     OutcomeSpec,
     RegexRequestMatcher,
+    RepositoryConfig,
     StandardVariant,
     VariantsConfig,
     VariantSpec,
@@ -141,6 +142,12 @@ variants: dict[LabId, VariantsConfig[StandardVariant | VariantA2]] = {
 }
 
 
+# Repository
+# ----------
+
+repository = RepositoryConfig(problem="starter")
+
+
 # Labs
 # ----
 
@@ -177,23 +184,28 @@ def lab_item(
         return tester_factory
 
     if has_robograder:
-        if len(variants[id].variants) == 1:
-            tester_factories = build_tester_factory(Path() / "tester")
-        else:
-            tester_factories = {
-                variant: build_tester_factory(Path() / variant.value.branch / "tester")
-                for variant in variants[id].variants
-            }
+        tester_factories = build_tester_factory(Path() / "tester")
+        # # Use the below if different testers should run for different variants.
+        # if len(variants[id].variants) == 1:
+        #     tester_factories = build_tester_factory(Path() / "tester")
+        # else:
+        #     tester_factories = {
+        #         variant: build_tester_factory(Path() / variant.value.branch / "tester")
+        #         for variant in variants[id].variants
+        #     }
     else:
         tester_factories = None
 
     request_handlers = {
         "submission": SubmissionHandler(
-            tester_factories=tester_factories, show_solution=True
+            tester_factories=tester_factories,
+            show_solution=True,
         )
     }
 
-    path = util.this_dir.this_dir.parent / "labs" / lab_id.full_id.print(id)
+    path = (
+        util.this_dir.this_dir.parent / "dat600-dit148" / "labs" / lab_id.name.print(id)
+    )
     name_semantic = names_semantic[id]
 
     if lab_id == 0:
@@ -209,6 +221,7 @@ def lab_item(
         name_semantic=name_semantic,
         group_set=group_sets[id],
         canvas_sync=canvas_sync,
+        repository=repository,
         outcomes=outcomes,
         variants=variants[id],
         has_solution=True,
