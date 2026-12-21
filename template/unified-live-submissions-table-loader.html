@@ -86,6 +86,14 @@ body {
 
   document.title = title + " (connecting)";
 
+  function get_state() {
+    return {
+      0: "connecting",
+      1: "open",
+      2: "closed"
+    }[event_source.readyState];
+  }
+
   event_source.onopen = function() {
     console.log("Connection to server opened.");
     document.title = title + " (updating automatically)";
@@ -99,12 +107,16 @@ body {
   });
 
   event_source.addEventListener("error", (e) => {
-    console.log("Error: " + e.data);
+    var msg = e.data;
+    if (typeof msg === 'undefined')
+      msg = 'failed to connect';
+    msg += " (connection " + get_state() + ")";
+    console.error("Error: " + msg);
     const b = document.createElement("b");
     b.appendChild(document.createTextNode("Error:"))
     const p = document.createElement("p");
     p.appendChild(b)
-    p.appendChild(document.createTextNode(" " + e.data))
+    p.appendChild(document.createTextNode(" " + msg))
     const body = document.createElement("body");
     body.appendChild(p);
     document.body.replaceWith(body);
