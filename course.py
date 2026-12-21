@@ -28,7 +28,8 @@ import gitlab_.graphql
 import gitlab_.tools
 import gitlab_.users_cache
 import google_tools.sheets
-import grading_sheet
+import grading_sheet.config
+import grading_sheet.core
 import group_set
 import lab_interfaces
 import util.gdpr_coding
