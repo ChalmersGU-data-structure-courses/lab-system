@@ -48,7 +48,7 @@ LabId = DefaultLabId
 lab_id = LabIdConfig(
     full_id=util.print_parse.regex_int("a{}"),
     name=util.print_parse.regex_int("A{}", flags=re.IGNORECASE),
-    prefix=util.print_parse.regex_int("a{}"),
+    prefix=util.print_parse.regex_int("a{}-"),
 )
 
 
