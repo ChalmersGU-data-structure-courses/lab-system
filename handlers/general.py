@@ -249,7 +249,6 @@ class SubmissionHandlerTesting[Variant](SubmissionHandler):
     )
 
     tester_factories: Mapping[Variant, Callable] | Callable
-    tester_args: dict[str, Any]
     show_solution: bool = False
 
     def setup(self, lab):
@@ -268,7 +267,6 @@ class SubmissionHandlerTesting[Variant](SubmissionHandler):
                     testing = SubmissionTesting(
                         tester_factory,
                         tester_is_robograder=True,
-                        **self.tester_args,
                     )
                     testing.setup(lab)
                     yield (variant, testing)
@@ -431,17 +429,13 @@ class SubmissionTesting:
         self,
         tester_factory,
         tester_is_robograder=False,
-        solution="solution",
-        **tester_args,
     ):
         self.tester_factory = tester_factory
-        self.tester_args = tester_args
         self.tester_is_robograder = tester_is_robograder
-        self.solution = solution
 
     def setup(self, lab):
         # pylint: disable-next=attribute-defined-outside-init
-        self.tester = self.tester_factory(lab.config.path_source, **self.tester_args)
+        self.tester = self.tester_factory(lab.config.path_source)
         # if not self.lab.submission_solution.repo_tag_exist(segments_test_tag):
         #    with self.lab.submission_solution.checkout_manager() as src:
         #        self.test_submission(self.lab.submission_solution, src)
