@@ -4,20 +4,8 @@ import handlers.general
 import live_submissions_table
 
 
-class LanguageColumn(live_submissions_table.Column):
-    def sortable(self):
-        return True
-
-    def format_header(self, cell):
-        with cell:
-            dominate.util.text("Language")
-            dominate.tags.attr(style="text-align: center;")
-
-    def cell(self, group_id):
-        group = self.lab.groups[group_id]
-        submission = group.submission_current(deadline=self.config.deadline)
-        variant_name = self.lab.config.variants.name.print(submission.variant)
-        return live_submissions_table.StandardColumnValue(variant_name)
+class LanguageColumn(handlers.general.VariantColumn):
+    title = "Language"
 
 
 def wrap_column_types(column_types):

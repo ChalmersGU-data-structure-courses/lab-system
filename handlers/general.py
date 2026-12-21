@@ -1,7 +1,10 @@
 import functools
 import logging
 import re
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from pathlib import PurePosixPath
+from typing import Any, ClassVar
 
 import dominate
 
@@ -217,6 +220,99 @@ class SubmissionHandlerWithCheckout(SubmissionHandler):
         return self.handle_request_callback_with_src(
             request_and_responses, self.handle_request_with_src
         )
+
+
+class VariantColumn(live_submissions_table.Column):
+    title: ClassVar[str] = "Variant"
+
+    def sortable(self):
+        return True
+
+    def format_header(self, cell):
+        with cell:
+            dominate.util.text(self.title)
+            dominate.tags.attr(style="text-align: center;")
+
+    def cell(self, group_id):
+        group = self.lab.groups[group_id]
+        submission = group.submission_current(deadline=self.config.deadline)
+        variant_name = self.lab.config.variants.name.print(submission.variant)
+        return live_submissions_table.StandardColumnValue(variant_name)
+
+
+@dataclass
+class SubmissionHandlerTesting[Variant](SubmissionHandler):
+    """A submission handler with testers optionally parametrized by variant."""
+
+    report_response_title: ClassVar[util.print_parse.PrinterParser[Any, str]] = (
+        tester_response_title
+    )
+
+    tester_factories: Mapping[Variant, Callable] | Callable
+    tester_args: dict[str, Any]
+    show_solution: bool = False
+
+    def setup(self, lab):
+        # pylint: disable=attribute-defined-outside-init
+        super().setup(lab)
+        if self.tester_factories is None:
+            self.testing = None
+        else:
+
+            def f():
+                for variant in self.lab.config.variants.variants:
+                    if isinstance(self.tester_factories, Mapping):
+                        tester_factory = self.tester_factories[variant]
+                    else:
+                        tester_factory = self.tester_factories
+                    testing = SubmissionTesting(
+                        tester_factory,
+                        tester_is_robograder=True,
+                        **self.tester_args,
+                    )
+                    testing.setup(lab)
+                    yield (variant, testing)
+
+            self.testing = dict(f())
+
+        def columns():
+            if self.testing is not None:
+                if self.lab.config.report_key is not None:
+                    yield ("report", ReportColumn)
+                else:
+                    yield from list(self.testing.values())[0].grading_columns()
+            if len(self.lab.config.variants.variants) > 1:
+                yield ("variant", VariantColumn)
+
+        # pylint: disable-next=attribute-defined-outside-init
+        self.grading_columns = live_submissions_table.with_standard_columns(
+            dict(columns()),
+            with_solution=self.show_solution,
+        )
+
+    def _handle_request(self, request_and_responses, src):
+        report_content = None
+        if self.testing is not None:
+            report_content = self.testing[
+                request_and_responses.variant
+            ].test_submission(request_and_responses, src)
+
+        # Post response issue if configured.
+        if self.lab.config.report_key is not None and report_content is not None:
+            request_and_responses.post_response_issue(
+                response_key=self.lab.config.report_key,
+                description=report_content,
+                exist_ok=True,  # TODO: overwrite any existing issue.
+            )
+
+        return {
+            "accepted": True,
+            "review_needed": True,
+        }
+
+    def handle_request(self, request_and_responses):
+        with request_and_responses.checkout_manager() as src:
+            return self._handle_request(request_and_responses, src)
 
 
 class RobogradingHandler(lab_interfaces.RequestHandler):
