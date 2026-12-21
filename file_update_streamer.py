@@ -56,6 +56,9 @@ class PathMatcherTOML(PathMatcher):
 
     @cached_property
     def passwords(self) -> dict[str, str]:
+        if self.path_passwords is None:
+            return {}
+
         with self.path_passwords.open("rb") as file:
             return tomllib.load(file)
 
