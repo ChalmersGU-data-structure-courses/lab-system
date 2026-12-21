@@ -20,18 +20,19 @@ Type=simple
 Restart=always
 RestartSec=900s
 KillSignal=SIGINT
-# ACTION: fix working directory
+# ACTION: set to lab system directory
 WorkingDirectory=%h/lab-system
 # ACTION: replace as follows:
 # * fix script path,
-# * replace COURSE_CODE by lower case course code,
-# * replace PORT by listening port,
+# * replace COURSE_CODE by lower-case course code,
+# * choose a free PORT,
+# * create the log directory to enable log rotation.
 ExecStart=%h/lab-system/file_update_streamer.py \
   --matcher COURSE_CODE/file-update-streamer/path-matcher.toml \
   --bind :PORT \
   --cert-letsencrypt \
   --heartbeat 60 \
-  --log COURSE_CODE/file-update-streamer/log `#create this as a directory to enable log rotation` \
+  --log COURSE_CODE/file-update-streamer/log \
   --verbose
 
 [Install]

@@ -9,6 +9,7 @@ __pycache__/
 # Secrets.
 # See template/secrets.toml
 secrets.toml
+passwords.toml
 
 # Caches.
 # Always safe to delete, regenerated on demand.
