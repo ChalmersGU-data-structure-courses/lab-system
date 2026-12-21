@@ -1,0 +1,9 @@
+[[entry]]
+source="/requests"
+target="<ACTION: COURSE_CODE>/unified-live-submissions-table.html"
+password="<ACTION: PASSWORD>"
+
+[[entry]]
+source="/loader"
+target="<ACTION: COURSE_CODE>/unified-live-submissions-table-loader.html"
+password="<ACTION: PASSWORD>"
