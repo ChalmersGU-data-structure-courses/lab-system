@@ -11,7 +11,7 @@ KillSignal=SIGINT
 WorkingDirectory=%h/lab-system
 ExecStart=%h/lab-system/file_update_streamer.py \
   --matcher dat600/file-update-streamer/path-matcher.toml \
-  --passwords dat600/file-update-streamer/passwords.toml
+  --passwords dat600/file-update-streamer/passwords.toml \
   --bind :4261 \
   --cert-letsencrypt \
   --heartbeat 60 \
