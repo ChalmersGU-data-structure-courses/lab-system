@@ -1,9 +1,10 @@
+# ACTION: replace COURSE_CODE.
 [[entry]]
 source="/requests"
-target="<ACTION: COURSE_CODE>/unified-live-submissions-table.html"
-password="<ACTION: PASSWORD>"
+target="COURSE_CODE/unified-live-submissions-table.html"
+password_key="password"
 
 [[entry]]
 source="/loader"
-target="<ACTION: COURSE_CODE>/unified-live-submissions-table-loader.html"
-password="<ACTION: PASSWORD>"
+target="COURSE_CODE/unified-live-submissions-table-loader.html"
+password_key="password"

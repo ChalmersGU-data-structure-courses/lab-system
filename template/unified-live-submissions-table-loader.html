@@ -70,14 +70,13 @@ body {
 }
 </style>
 <script>
-  const password = "ACTION: PASSWORD"
-  const port = "ACTION: PORT"
-  url = "https://ds-labs.cse.chalmers.se:" + port + "/requests?initial=1&password=" + password
-</script>
-<script>
-    if (typeof url === 'undefined') {
-    obj_url = new URL(document.URL);
-    obj_url.searchParams.delete("fetch");
+  if (typeof url === 'undefined') {
+    // This assumes:
+    // * the address of the loader is [...]/loader?password=<password>,
+    // * the address of the table is [...]/requests?password=<password>.
+    const password = new URLSearchParams(window.location.search).get('password')
+    obj_url = new URL("../requests", document.URL);
+    obj_url.searchParams.append("password", password);
     obj_url.searchParams.append("initial", "1");
     url = obj_url.toString();
   }

@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path, PurePosixPath
 
+import util.general
 import util.http
 import util.openssl
 import util.path
@@ -51,6 +52,12 @@ class PathMatcher(abc.ABC):
 @dataclass
 class PathMatcherTOML(PathMatcher):
     path: Path
+    path_passwords: Path
+
+    @cached_property
+    def passwords(self) -> dict[str, str]:
+        with self.path_passwords.open("rb") as file:
+            return tomllib.load(file)
 
     def generator(self) -> Generator[tuple[PurePosixPath, PathMatchResult]]:
         with self.path.open("rb") as file:
@@ -60,7 +67,15 @@ class PathMatcherTOML(PathMatcher):
             path_target = Path(entry["target"])
             assert path_source.is_absolute()
             assert util.path.is_normal(path_source)
-            result = PathMatchResult(path=path_target, password=entry.get("password"))
+            password = entry.get("password")
+            if password is None:
+                password_key = entry.get("password_key")
+                if password_key is not None:
+                    password = self.passwords[password_key]
+            result = PathMatchResult(
+                path=path_target,
+                password=password,
+            )
             yield (path_source, result)
 
     @cached_property
@@ -319,6 +334,15 @@ def parser() -> argparse.ArgumentParser:
         * source: the request path,
         * target: the corresponding file path to watch,
         * password (optional): require this password (as query parameter with key "password").
+        * password_key (optional): require the password for key (see option --passwords).
+        """,
+    )
+    p.add_argument(
+        "--passwords",
+        type=Path,
+        help="""
+        Optional TOML file specifying passwords for password keys.
+        Format: <key>=<password>.
         """,
     )
     p.add_argument(
@@ -408,7 +432,7 @@ def cli() -> int:
 
     bind = util.url.netloc_formatter.parse(args.bind)
 
-    matcher = PathMatcherTOML(args.matcher)
+    matcher = PathMatcherTOML(args.matcher, args.passwords)
     assert args.heartbeat is None or args.heartbeat >= 1
 
     dir_cert = args.cert
