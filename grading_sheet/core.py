@@ -336,8 +336,6 @@ class GradingSheetData[LabId, GroupId, Outcome]:
             ) from None
 
     def _parse_columns(self, row) -> Columns:
-        print(self.sheet_properties_raw())
-
         def throw(column: int, found: str | None, expected: str):
             header_str = "header" if found is None else f"header {found}"
             raise SheetParseException(
