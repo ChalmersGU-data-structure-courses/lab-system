@@ -1,0 +1,9 @@
+[[entry]]
+source="/requests"
+target="dat600/unified-live-submissions-table.html"
+password_key="password"
+
+[[entry]]
+source="/loader"
+target="dat600/unified-live-submissions-table-loader.html"
+password_key="password"
