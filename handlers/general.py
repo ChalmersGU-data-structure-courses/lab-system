@@ -363,7 +363,7 @@ class GenericTestingHandler[Variant](TestingHandler):
         # pylint: disable-next=attribute-defined-outside-init
         self._tester = build_tester(self.tester_factory, lab)
 
-    def get_tester(self, request_and_responses) -> LabTester | None:
+    def tester(self, request_and_responses) -> "LabTester | None":
         return varianting_get(self._tester, lambda: request_and_responses.variant)
 
     def handle_request(self, request_and_responses):
@@ -378,7 +378,7 @@ class GenericTestingHandler[Variant](TestingHandler):
                 report = e.report_markdown()
             else:
                 with util.path.temp_dir() as dir_out:
-                    tester = self.get_tester(request_and_responses)
+                    tester = self.tester(request_and_responses)
                     tester.run_tests(dir_out, src)
                     report = util.markdown.join_blocks(
                         tester.format_tests_output_as_markdown(dir_out)
@@ -407,7 +407,7 @@ class SubmissionTesting[Variant]:
         #    with self.lab.submission_solution.checkout_manager() as src:
         #        self.test_submission(self.lab.submission_solution, src)
 
-    def tester(self, request_and_responses) -> LabTester | None:
+    def tester(self, request_and_responses) -> "LabTester | None":
         return varianting_get(self._tester, lambda: request_and_responses.variant)
 
     def grading_columns(self):
