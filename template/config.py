@@ -12,7 +12,6 @@ The default lab configuration is as needed for the data structures course cluste
 import datetime
 import re
 from pathlib import Path, PurePosixPath
-from typing import Callable
 
 import grading_sheet.config
 import handlers.java
@@ -36,6 +35,7 @@ from lab_interfaces import (
     LabIdConfig,
     OutcomesConfig,
     # OutcomeSpec,
+    RequestHandler,
     # StandardVariant,
     VariantsConfig,
     VariantSpec,
@@ -110,11 +110,43 @@ variants: VariantsConfig[Variant] = VariantsConfig.from_enum_spec(Variant)
 
 LabId = DefaultLabId
 
-lab_id = LabIdConfig()
+lab_id: LabIdConfig = LabIdConfig()
 
 
 # Labs
 # ----
+
+
+def factory_args(v: Variant, grader_instead_of_tester: bool, lab):
+    yield ("dir_lab", lab.config.path_source)
+    if v is Variant.JAVA:
+        yield ("dir_problem", Path() / "problem" / "java")
+    if v is Variant.JAVA and grader_instead_of_tester:
+        yield ("dir_robograder", variants.source("robograder", v))
+    else:
+        yield ("dir_tester", variants.source("robotester", v))
+    yield ("machine_speed", 1)
+
+
+def tester_factory(v: Variant) -> handlers.general.TesterFactory:
+    f = {
+        Variant.JAVA: testers.java.LabTester.factory,
+        Variant.PYTHON: testers.podman.LabTester.factory,
+    }[v]
+
+    def factory(lab):
+        return f(**dict(factory_args(v, False, lab)))
+
+    return factory
+
+
+def robograder_factory(v: Variant) -> handlers.java.RobograderFactory:
+    assert v is Variant.JAVA
+
+    def factory(lab):
+        return robograder_java.factory(**dict(factory_args(v, True, lab)))
+
+    return factory
 
 
 def ACTION_EXAMPLE_lab_item(
@@ -126,52 +158,34 @@ def ACTION_EXAMPLE_lab_item(
     canvas_sync: bool,
     refresh_minutes: int,
 ) -> tuple[LabId, LabConfig]:
-    def submission_handler(v: Variant) -> type[handlers.general.SubmissionHandler]:
-        match v:
-            case Variant.JAVA:
-                return handlers.java.SubmissionHandler
-            case Variant.PYTHON:
-                return handlers.general.SubmissionHandlerTesting
-        assert False
-
-    def robograding_handler(v: Variant) -> type[handlers.general.RobogradingHandler]:
-        if v == Variant.JAVA and grader_instead_of_tester:
-            return handlers.java.RobogradingHandler
-        return handlers.general.GenericTestingHandler
-
-    def tester_factory(v: Variant) -> Callable[..., testers.general.LabTester]:
-        match v:
-            case Variant.JAVA:
-                return testers.java.LabTester.factory
-            case Variant.PYTHON:
-                return testers.podman.LabTester.factory
-        assert False
-
-    def params(v: Variant):
-        if robo:
-            if v == Variant.JAVA and grader_instead_of_tester:
-                yield ("robograder_factory", robograder_java.factory)
-                yield ("dir_robograder", variants.source("robograder", v))
+    def submission_handler(v: Variant) -> handlers.general.SubmissionHandler:
+        def args():
+            if v is Variant.JAVA and grader_instead_of_tester:
+                yield ("robograder_factory", robograder_factory(v))
             else:
-                yield ("tester_factories", tester_factory(v))
-                yield ("dir_tester", variants.source("robotester", v))
-            yield ("machine_speed", 1)
+                yield ("tester_factory", tester_factory(v))
 
-        if v == Variant.JAVA:
-            yield ("dir_problem", Path() / "problem" / "java")
+        return {
+            Variant.JAVA: handlers.java.SubmissionHandler,
+            Variant.PYTHON: handlers.general.SubmissionHandlerTesting,
+        }[v](**dict(args()))
 
-    def sub_handlers(f):
-        return {v: f(v)(**dict(params(v))) for v in variants.variants}
+    def robograding_handler(v: Variant) -> handlers.general.RobogradingHandler:
+        if v == Variant.JAVA and grader_instead_of_tester:
+            return handlers.java.RobogradingHandler(
+                robograder_factory=robograder_factory(v)
+            )
+        return handlers.general.GenericTestingHandler(tester_factory=tester_factory(v))
 
-    request_handlers = {}
+    request_handlers: dict[str, RequestHandler] = {}
     shared_columns = []
     if robo:
         shared_columns.append("robograding")
         request_handlers["robograding"] = handlers.variants.RobogradingHandler(
-            sub_handlers=sub_handlers(robograding_handler),
+            sub_handlers={v: robograding_handler(v) for v in variants.variants},
         )
     request_handlers["submission"] = handlers.variants.SubmissionHandler(
-        sub_handlers=sub_handlers(submission_handler),
+        sub_handlers={v: submission_handler(v) for v in variants.variants},
         shared_columns=shared_columns,
         show_solution=True,
     )
