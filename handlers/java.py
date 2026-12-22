@@ -1,4 +1,6 @@
+from collections.abc import Callable
 from pathlib import PurePosixPath
+from typing import TYPE_CHECKING
 
 import dominate
 
@@ -11,6 +13,10 @@ import submission_java
 import util.git
 import util.html
 import util.path
+
+if TYPE_CHECKING:
+    from lab import Lab
+
 
 report_segments = ["report"]
 report_compilation = PurePosixPath("compilation")
@@ -146,29 +152,29 @@ class CompilationAndRobogradingColumn(live_submissions_table.Column):
         )
 
 
+type RobograderFactory = Callable[[Lab], robograder_java.LabRobograder]
+
+
 class SubmissionHandler(handlers.general.SubmissionHandler):
     """A submission handler for Java labs."""
 
     report_response_title = handlers.general.robograder_response_title
 
+    testing: handlers.general.SubmissionTesting
+    robograder: robograder_java.LabRobograder
+
     def __init__(
         self,
-        robograder_factory=None,
-        tester_factory=None,
+        robograder_factory: RobograderFactory | None = None,
+        tester_factory: handlers.general.TesterFactory | None = None,
         show_solution=True,
-        **kwargs,
     ):
         """
         At most one of robograder_factory or tester_factory should be non-None.
         Whichever is set is used for the optional robograding column.
-        Possible extra arguments in case robograder_factory is set (see robograder_java.LabRobograder):
-        * dir_robograder, dir_submission_src, machine_speed:
-        Possible extra arguments in case tester_factory is set (see testers.java):
-        * dir_lab, dir_tester, dir_submission_src, machine_speed
         """
         self.robograder_factory = None
         self.tester_factory = None
-        self.kwargs = kwargs
         if robograder_factory is not None:
             self.robograder_factory = robograder_factory
         elif tester_factory is not None:
@@ -176,7 +182,6 @@ class SubmissionHandler(handlers.general.SubmissionHandler):
             self.testing = handlers.general.SubmissionTesting(
                 self.tester_factory,
                 tester_is_robograder=True,
-                **kwargs,
             )
 
         self.has_robograder = (
@@ -193,10 +198,7 @@ class SubmissionHandler(handlers.general.SubmissionHandler):
             # Backwards compatibility: robograder autodetection
             # if self.robograder_factory is None:
             #    self.robograder_factory = robograder_java.factory
-            self.robograder = self.robograder_factory(
-                dir_lab=lab.config.path_source,
-                **self.kwargs,
-            )
+            self.robograder = self.robograder_factory(lab)
 
         def f():
             if self.lab.config.report_key is not None:
@@ -275,25 +277,13 @@ class SubmissionHandler(handlers.general.SubmissionHandler):
 class RobogradingHandler(handlers.general.RobogradingHandler):
     """A robograding handler for Java labs."""
 
-    def __init__(
-        self,
-        robograder_factory=robograder_java.factory,
-        **kwargs,
-    ):
-        """
-        Possible arguments (see robograder_java.LabRobograder):
-        * dir_robograder, dir_submission_src, machine_speed:
-        """
+    def __init__(self, robograder_factory=robograder_java.factory):
         self.robograder_factory = robograder_factory
-        self.kwargs = kwargs
 
     def setup(self, lab):
         super().setup(lab)
         # pylint: disable-next=attribute-defined-outside-init
-        self.robograder = self.robograder_factory(
-            dir_lab=lab.config.path_source,
-            **self.kwargs,
-        )
+        self.robograder = self.robograder_factory(lab)
 
     def _handle_request(self, request_and_responses, src):
         # If a response issue already exists, we are happy.
@@ -302,7 +292,7 @@ class RobogradingHandler(handlers.general.RobogradingHandler):
 
         # Compile and robograde.
         try:
-            dir_src = src / self.kwargs.get("dir_submission_src", util.path.Path())
+            dir_src = src / self.robograder.dir_submission_src
             with submission_java.submission_checked_and_compiled(dir_src) as (
                 dir_bin,
                 _compiler_report,

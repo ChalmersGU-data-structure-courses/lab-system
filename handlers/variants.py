@@ -1,4 +1,5 @@
-import dominate
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
 
 import handlers.general
 import live_submissions_table
@@ -47,19 +48,20 @@ def wrap_column_types(column_types):
     return ColumnWrapper
 
 
-class SubmissionHandler(handlers.general.SubmissionHandler):
-    def __init__(self, sub_handlers, shared_columns, show_solution=True):
-        """
-        Arguments:
-        * sub_handlers: dictionary mapping variants to subhandlers.
-        * shared_columns:
-            Iterable of strings.
-            Columns in the live submission table that should be dispatched to sub handlers.
-        * show_solution: whether to show the solution inthe live submission table.
-        """
-        self.sub_handlers = sub_handlers
-        self.shared_columns = list(shared_columns)
-        self.show_solution = show_solution
+@dataclass
+class SubmissionHandler[Variant](handlers.general.SubmissionHandler):
+    """
+    Arguments:
+    * sub_handlers: dictionary mapping variants to subhandlers.
+    * shared_columns:
+        Iterable of strings.
+        Columns in the live submission table that should be dispatched to sub handlers.
+    * show_solution: whether to show the solution inthe live submission table.
+    """
+
+    sub_handlers: Mapping[Variant, handlers.general.SubmissionHandler]
+    shared_columns: Iterable[str]
+    show_solution: bool = False
 
     def setup(self, lab):
         super().setup(lab)
@@ -86,10 +88,11 @@ class SubmissionHandler(handlers.general.SubmissionHandler):
         return sub_handler.handle_request(request_and_responses)
 
 
-class RobogradingHandler(handlers.general.RobogradingHandler):
-    def __init__(self, sub_handlers):
-        """Takes a dictionary mapping variants to sub-handlers."""
-        self.sub_handlers = sub_handlers
+@dataclass
+class RobogradingHandler[Variant](handlers.general.RobogradingHandler):
+    """Takes a dictionary mapping variants to sub-handlers."""
+
+    sub_handlers: Mapping[Variant, handlers.general.RobogradingHandler]
 
     def setup(self, lab):
         super().setup(lab)

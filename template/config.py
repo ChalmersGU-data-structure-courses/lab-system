@@ -16,7 +16,7 @@ from typing import Callable
 
 import grading_sheet.config
 import handlers.java
-import handlers.python
+import handlers.general
 import handlers.variants
 import robograder_java
 import testers.general
@@ -131,7 +131,8 @@ def ACTION_EXAMPLE_lab_item(
             case Variant.JAVA:
                 return handlers.java.SubmissionHandler
             case Variant.PYTHON:
-                return handlers.python.SubmissionHandler
+                return handlers.general.SubmissionHandlerTesting
+        assert False
 
     def robograding_handler(v: Variant) -> type[handlers.general.RobogradingHandler]:
         if v == Variant.JAVA and grader_instead_of_tester:
@@ -144,6 +145,7 @@ def ACTION_EXAMPLE_lab_item(
                 return testers.java.LabTester.factory
             case Variant.PYTHON:
                 return testers.podman.LabTester.factory
+        assert False
 
     def params(v: Variant):
         if robo:
@@ -151,7 +153,7 @@ def ACTION_EXAMPLE_lab_item(
                 yield ("robograder_factory", robograder_java.factory)
                 yield ("dir_robograder", variants.source("robograder", v))
             else:
-                yield ("tester_factory", tester_factory(v))
+                yield ("tester_factories", tester_factory(v))
                 yield ("dir_tester", variants.source("robotester", v))
             yield ("machine_speed", 1)
 
