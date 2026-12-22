@@ -2,9 +2,9 @@ import functools
 import logging
 import re
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import PurePosixPath
-from typing import Any, ClassVar
+from typing import ClassVar, TYPE_CHECKING
 
 import dominate
 
@@ -16,6 +16,10 @@ import util.markdown
 import util.path
 import util.print_parse
 from util.print_parse import PrinterParser
+
+if TYPE_CHECKING:
+    from lab import Lab
+    from testers.general import LabTester
 
 logger = logging.getLogger(__name__)
 
@@ -107,7 +111,7 @@ class SubmissionHandler(lab_interfaces.SubmissionHandler):
     the base class take their values from this module.
     """
 
-    request_matcher = submission_request
+    request_matcher: ClassVar = submission_request
     review_response_key = review_response_key
     grading_response_for_outcome = grading_response_for_outcome
     variant_failure_key = variant_failure_key
@@ -240,77 +244,46 @@ class VariantColumn(live_submissions_table.Column):
         return live_submissions_table.StandardColumnValue(variant_name)
 
 
-@dataclass
-class SubmissionHandlerTesting[Variant](SubmissionHandler):
-    """A submission handler with testers optionally parametrized by variant."""
+type Varianting[Variant, X] = Mapping[Variant, X] | X
 
-    report_response_title: ClassVar[util.print_parse.PrinterParser[Any, str]] = (
-        tester_response_title
-    )
 
-    tester_factories: Mapping[Variant, Callable] | Callable
-    show_solution: bool = False
+def varianting_get[Variant, X](
+    varianting: Varianting[Variant, X],
+    get_variant: Callable[[], Variant],
+) -> X | None:
+    if varianting is None:
+        return None
+    if not isinstance(varianting, Mapping):
+        return varianting
+    return varianting[get_variant()]
 
-    def setup(self, lab):
-        # pylint: disable=attribute-defined-outside-init
-        super().setup(lab)
-        if self.tester_factories is None:
-            self.testing = None
-        else:
 
-            def f():
-                for variant in self.lab.config.variants.variants:
-                    if isinstance(self.tester_factories, Mapping):
-                        tester_factory = self.tester_factories[variant]
-                    else:
-                        tester_factory = self.tester_factories
-                    testing = SubmissionTesting(
-                        tester_factory,
-                        tester_is_robograder=True,
-                    )
-                    testing.setup(lab)
-                    yield (variant, testing)
+def varianting_get_any[Variant, X](varianting: Varianting[Variant, X]) -> X | None:
+    return varianting_get(varianting, lambda: list(varianting.keys())[0])
 
-            self.testing = dict(f())
 
-        def columns():
-            if self.testing is not None:
-                if self.lab.config.report_key is not None:
-                    yield ("report", ReportColumn)
-                else:
-                    yield from list(self.testing.values())[0].grading_columns()
-            if len(self.lab.config.variants.variants) > 1:
-                yield ("variant", VariantColumn)
+def varianting_map[Variant, X, Y](
+    varianting: Varianting[Variant, X] | None,
+    f: Callable[[X], Y],
+) -> Varianting[Variant, Y] | None:
+    if varianting is None:
+        return None
+    if not isinstance(varianting, Mapping):
+        return f(varianting)
+    return util.general.map_values(f, varianting)
 
-        # pylint: disable-next=attribute-defined-outside-init
-        self.grading_columns = live_submissions_table.with_standard_columns(
-            dict(columns()),
-            with_solution=self.show_solution,
-        )
 
-    def _handle_request(self, request_and_responses, src):
-        report_content = None
-        if self.testing is not None:
-            report_content = self.testing[
-                request_and_responses.variant
-            ].test_submission(request_and_responses, src)
+type TesterFactory = Callable[[Lab], LabTester]
 
-        # Post response issue if configured.
-        if self.lab.config.report_key is not None and report_content is not None:
-            request_and_responses.post_response_issue(
-                response_key=self.lab.config.report_key,
-                description=report_content,
-                exist_ok=True,  # TODO: overwrite any existing issue.
-            )
 
-        return {
-            "accepted": True,
-            "review_needed": True,
-        }
+def build_tester[Variant](
+    tester_factory: Varianting[Variant, TesterFactory] | None,
+    lab: "Lab",
+):
+    def f(factory):
+        return factory(lab)
 
-    def handle_request(self, request_and_responses):
-        with request_and_responses.checkout_manager() as src:
-            return self._handle_request(request_and_responses, src)
+    return varianting_map(tester_factory, f)
 
 
 class RobogradingHandler(lab_interfaces.RequestHandler):
@@ -376,25 +349,22 @@ class TestingHandler(RobogradingHandler):
     response_title = tester_response_title
 
 
-class GenericTestingHandler(TestingHandler):
+@dataclass
+class GenericTestingHandler[Variant](TestingHandler):
     """
     A generic testing handler using the test framework (see test_lib).
     The tester is required to implement format_tests_output_as_markdown.
     """
 
-    def __init__(self, tester_factory, **kwargs):
-        self.tester_factory = tester_factory
-        self.kwargs = kwargs
+    tester_factory: Varianting[Variant, TesterFactory]
 
     def setup(self, lab):
         super().setup(lab)
         # pylint: disable-next=attribute-defined-outside-init
-        self.tester = self.tester_factory(dir_lab=lab.config.path_source, **self.kwargs)
+        self._tester = build_tester(self.tester_factory, lab)
 
-    def get_test_report(self, dir_out):
-        return util.markdown.join_blocks(
-            self.tester.format_tests_output_as_markdown(dir_out)
-        )
+    def get_tester(self, request_and_responses) -> LabTester | None:
+        return varianting_get(self._tester, lambda: request_and_responses.variant)
 
     def handle_request(self, request_and_responses):
         # If a response issue already exists, we are happy.
@@ -408,37 +378,37 @@ class GenericTestingHandler(TestingHandler):
                 report = e.report_markdown()
             else:
                 with util.path.temp_dir() as dir_out:
-                    self.tester.run_tests(dir_out, src)
-                    report = self.get_test_report(dir_out)
+                    tester = self.get_tester(request_and_responses)
+                    tester.run_tests(dir_out, src)
+                    report = util.markdown.join_blocks(
+                        tester.format_tests_output_as_markdown(dir_out)
+                    )
 
         logger.debug(report)
-        self.post_response(
-            request_and_responses,
-            report,
-        )
+        self.post_response(request_and_responses, report)
 
 
-class SubmissionTesting:
-    segments_test = ["test"]
-    segments_test_report = ["test_report"]
+@dataclass
+class SubmissionTesting[Variant]:
+    segments_test: ClassVar[list[str]] = ["test"]
+    segments_test_report: ClassVar[list[str]] = ["test_report"]
 
-    has_markdown_report = True
-    report_path = PurePosixPath("test_report.md")
+    has_markdown_report: ClassVar[bool] = True
+    report_path: ClassVar[PurePosixPath] = PurePosixPath("test_report.md")
 
-    def __init__(
-        self,
-        tester_factory,
-        tester_is_robograder=False,
-    ):
-        self.tester_factory = tester_factory
-        self.tester_is_robograder = tester_is_robograder
+    tester_factory: Varianting[Variant, TesterFactory]
+    tester_is_robograder: bool = False
+    solution: str = "solution"
 
     def setup(self, lab):
         # pylint: disable-next=attribute-defined-outside-init
-        self.tester = self.tester_factory(lab.config.path_source)
+        self._tester = build_tester(self.tester_factory, lab)
         # if not self.lab.submission_solution.repo_tag_exist(segments_test_tag):
         #    with self.lab.submission_solution.checkout_manager() as src:
         #        self.test_submission(self.lab.submission_solution, src)
+
+    def tester(self, request_and_responses) -> LabTester | None:
+        return varianting_get(self._tester, lambda: request_and_responses.variant)
 
     def grading_columns(self):
         self_outer = self
@@ -525,27 +495,23 @@ class SubmissionTesting:
 
                 return live_submissions_table.CallbackColumnValue(callback=format)
 
-        if self.tester:
+        if varianting_get_any(self._tester) is not None:
             yield (
                 "robograding" if self.tester_is_robograder else "testing",
                 TestingColumn,
             )
 
-    def test_report(self, test):
-        return util.markdown.join_blocks(
-            self.tester.format_tests_output_as_markdown(test)
-        )
-
     # The suppress option is useful if the submission did not compile.
     # In that case, we want to skip testing.
     def test_submission(self, request_and_responses, src, bin=None, suppress=False):
         """Returns the markdown test report, if existing."""
-        if not self.tester:
+        tester = self.tester(request_and_responses)
+        if self.tester is None:
             return None
 
         with util.path.temp_dir() as test:
             if not suppress:
-                self.tester.run_tests(test, src, dir_bin=bin)
+                tester.run_tests(test, src, dir_bin=bin)
             request_and_responses.repo_report_create(
                 self.segments_test,
                 test,
@@ -557,7 +523,7 @@ class SubmissionTesting:
 
             with util.path.temp_dir() as test_report:
                 result = util.markdown.join_blocks(
-                    self.tester.format_tests_output_as_markdown(test)
+                    tester.format_tests_output_as_markdown(test)
                 )
                 (test_report / self.report_path).write_text(result)
                 request_and_responses.repo_report_create(
@@ -567,3 +533,71 @@ class SubmissionTesting:
                     force=True,
                 )
                 return result
+
+
+@dataclass
+class SubmissionHandlerTesting[Variant](SubmissionHandler):
+    """A submission handler with testers optionally parametrized by variant."""
+
+    report_response_title = tester_response_title
+
+    tester_factory: Varianting[Variant, TesterFactory]
+    tester_is_robograder: bool = False
+    show_solution: bool = False
+
+    _testing: Varianting[Variant, SubmissionTesting] = field(init=False)
+
+    def setup(self, lab):
+        super().setup(lab)
+
+        def f(factory):
+            testing = SubmissionTesting(
+                factory,
+                tester_is_robograder=self.tester_is_robograder,
+            )
+            testing.setup(lab)
+            return testing
+
+        self._testing = varianting_map(self.tester_factory, f)
+
+        def columns():
+            testing = varianting_get_any(self._testing)
+            if testing is not None:
+                if self.lab.config.report_key is not None:
+                    yield ("report", ReportColumn)
+                else:
+                    yield from testing.grading_columns()
+            if len(self.lab.config.variants.variants) > 1:
+                yield ("variant", VariantColumn)
+
+        # pylint: disable-next=attribute-defined-outside-init
+        self.grading_columns = live_submissions_table.with_standard_columns(
+            dict(columns()),
+            with_solution=self.show_solution,
+        )
+
+    def testing(self, request_and_responses) -> SubmissionTesting | None:
+        return varianting_get(self._testing, lambda: request_and_responses.variant)
+
+    def _handle_request(self, request_and_responses, src):
+        report_content = None
+        testing = self.testing(request_and_responses.variant)
+        if testing is not None:
+            report_content = testing.test_submission(request_and_responses, src)
+
+        # Post response issue if configured.
+        if self.lab.config.report_key is not None and report_content is not None:
+            request_and_responses.post_response_issue(
+                response_key=self.lab.config.report_key,
+                description=report_content,
+                exist_ok=True,  # TODO: overwrite any existing issue.
+            )
+
+        return {
+            "accepted": True,
+            "review_needed": True,
+        }
+
+    def handle_request(self, request_and_responses):
+        with request_and_responses.checkout_manager() as src:
+            return self._handle_request(request_and_responses, src)
