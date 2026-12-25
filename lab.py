@@ -623,6 +623,17 @@ class Lab[LabId, GroupId, Variant]:
             def parent(self):
                 return outer.gitlab_group.get
 
+            def creation_data_extra(self):
+                sentences = [
+                    "This project collects all submissions, requests, and their handling by the lab system in one repository.",
+                    "Tags for individual groups are prefixed by their full id.",
+                    "Useful to clone for offline grading.",
+                ]
+                return {"description": " ".join(sentences)}
+
+            def initialize(self):
+                gitlab_.tools.disable_project_features(self.get)
+
         return CachedCollectionProject(
             gl=self.gl,
             path=self.gitlab_path / self.config.collection,
