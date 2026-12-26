@@ -88,13 +88,13 @@ class Outcome(util.enum.EnumSpec[OutcomeSpec]):
         as_cell=1,
         canvas_grade="complete",
     )
-    CODE_RESUBMIT_PRESENTATION_AGAIN = OutcomeSpec.smart(
-        name="code:resubmit presentation:again",
+    CODE_RESUBMIT_PRESENTATION_RETRY = OutcomeSpec.smart(
+        name="code:resubmit presentation:retry",
         color="red",
         as_cell="C0P0",
         canvas_grade=None,
     )
-    CODE_RESUBMIT_PRESENTATION_AGAIN_FOR_SOME = OutcomeSpec.smart(
+    CODE_RESUBMIT_PRESENTATION_RETRY_FOR_SOME = OutcomeSpec.smart(
         name="code:resubmit presentation:retry-some-members",
         color="red",
         as_cell="C0PS",
@@ -106,13 +106,13 @@ class Outcome(util.enum.EnumSpec[OutcomeSpec]):
         as_cell="C0P1",
         canvas_grade=None,
     )
-    CODE_PASS_PRESENTATION_AGAIN = OutcomeSpec.smart(
+    CODE_PASS_PRESENTATION_RETRY = OutcomeSpec.smart(
         name="code:pass presentation:retry",
         color="blue",
         as_cell="C1P0",
         canvas_grade=None,
     )
-    CODE_PASS_PRESENTATION_AGAIN_FOR_SOME = OutcomeSpec.smart(
+    CODE_PASS_PRESENTATION_RETRY_FOR_SOME = OutcomeSpec.smart(
         name="code:pass presentation:retry-some-members",
         color="purple",
         as_cell="C1PS",
