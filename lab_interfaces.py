@@ -3,6 +3,7 @@ import dataclasses
 import datetime
 import enum
 import re
+import textwrap
 import tomllib
 from collections.abc import Collection
 from pathlib import Path, PurePosixPath
@@ -516,6 +517,52 @@ class NoVariants(util.enum.EnumSpec[VariantSpec]):
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
+class MainPlaceholderConfig:
+    """
+    Configuration of a plaveholder main branch for multi-variant labs.
+    If used, the main branch will consist of a single readme file"""
+
+    commit_message: str = "How to choose a lab variant."
+    """Commit message for the single commit on the placeholder main branch."""
+
+    instructions: str = """\
+## Choose a lab variant
+
+This lab comes in several variants.
+You can choose which variant to work with!
+Each variant is a protected branch; you can view them [here](-/branches), but not modify them.
+
+### How to switch to a variant
+
+These git instructions make branch `main` point to a variant `<variant>`.
+Run them in the command line after you cloned the repository and decided which variant to work with.
+
+**Note**: Remember to replace `<variant>` by the variant branch you want to start from.
+
+**Warning**: This will erase all previous work on branch `main`.
+
+```shell
+git switch --force-create main origin/<variant>
+git push --set-upstream --force origin main
+```
+
+### Working with several variants
+
+It is possible to work with variants without changing the `main` branch.
+For this, just create your own branch from the desired variant:
+
+```shell
+git switch --create <my-work-branch> origin/<variant>
+git push --set-upstream <my-work-branch> origin
+```
+"""
+    """
+    Markdown instructions for how to choose a lab variant.
+    Will be used as content for the readme on the main branch.
+    """
+
+
+@dataclasses.dataclass(frozen=True, kw_only=True)
 class VariantsConfig[Variant]:
     """
     Configuration of lab variants.
@@ -531,11 +578,17 @@ class VariantsConfig[Variant]:
     See VariantsConfig.no_variants.
     """
 
-    default: Variant | None
+    default: Variant | None = None
     """
     The default lab variant.
-    Used for the main branches in student repositories.
-    None for labs without any variants at all.
+    Set for multi-variant labs unless main_placeholder is set.
+    """
+
+    main_placeholder: MainPlaceholderConfig | None = None
+    """
+    If set, make `main` a placeholder branch with instructions on how to choose a variant.
+    Only useful for multi-variant labs.
+    If set, the field default is ignored.
     """
 
     serialize: PrinterParser[Variant, util.general.JSON]
@@ -603,6 +656,7 @@ class VariantsConfig[Variant]:
         cls,
         variants: Mapping[Variant, VariantSpec],
         default: Variant | None = None,
+        main_placeholder: MainPlaceholderConfig | None = None,
         submission_grading_title_holed: str = default_submission_grading_title_holed,
         name_key: Callable[[str], str] = default_name_key,
     ) -> "VariantsConfig[Variant]":
@@ -633,6 +687,7 @@ class VariantsConfig[Variant]:
         return cls(
             variants=frozenset(variants.keys()),
             default=default,
+            main_placeholder=main_placeholder,
             name=name,
             serialize=branch_part,
             branch=branch,
@@ -647,6 +702,8 @@ class VariantsConfig[Variant]:
     def from_enum_spec[X: util.enum.EnumSpec[VariantSpec]](
         cls: "type[VariantsConfig[X]]",
         enum_type: type[X],
+        default: Variant | None = None,
+        main_placeholder: MainPlaceholderConfig | None = None,
         submission_grading_title_holed: str = default_submission_grading_title_holed,
         name_key: Callable[[str], str] = default_name_key,
     ) -> "VariantsConfig[X]":
@@ -657,6 +714,8 @@ class VariantsConfig[Variant]:
         """
         return cls.from_mapping(
             {value: value.value for value in enum_type},
+            default,
+            main_placeholder,
             submission_grading_title_holed=submission_grading_title_holed,
             name_key=name_key,
         )

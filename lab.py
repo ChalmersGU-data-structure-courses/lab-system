@@ -557,7 +557,30 @@ class Lab[LabId, GroupId, Variant]:
         path_source: Optional[Path] = None
         message: Optional[str] = None
 
-    def primary_project_problem_branches_create(self, branch_specs=None, default=None):
+    def primary_project_main_placeholder_create(
+        self,
+        config: lab_interfaces.MainPlaceholderConfig,
+    ):
+        with util.path.temp_dir() as dir:
+            repo = git.Repo.init(os.fspath(dir))
+            (dir / "README.md").write_text(config.instructions)
+            repo.git.add("--all", "--force")
+            repo.git.commit("--allow-empty", message=config.commit_message)
+            repo.git.push(
+                self.primary_project.get.ssh_url_to_repo,
+                util.git.refspec(
+                    util.git.head, self.config.repository.master, force=True
+                ),
+            )
+
+        gitlab_.tools.delete_protected_branches(self.primary_project.get)
+
+    def primary_project_problem_branches_create(
+        self,
+        branch_specs=None,
+        default=None,
+        main_placeholder_config: lab_interfaces.MainPlaceholderConfig | None = None,
+    ):
         """
         Use this to create the needed branches in the primary project.
 
@@ -573,7 +596,11 @@ class Lab[LabId, GroupId, Variant]:
           If branch_specs is None, uses these defaults for all problem branches.
         * default specifies the variant that should be used for the main branch.
           Only used for multi-variant labs.
-          Defaults to self.config.variants.default/
+          Defaults to self.config.variants.default.
+        * If set, make main a placeholder branch with instructions on how to choose a variant.
+          Only useful for multi-variant labs.
+          Defaults to self.config.variants.main_placeholder.
+          If set, the argument default is ignored.
         """
         if branch_specs is None:
             branch_specs = {
@@ -581,8 +608,23 @@ class Lab[LabId, GroupId, Variant]:
                 for variant in self.config.variants.variants
             }
 
-        if default is None:
-            default = self.config.variants.default
+        if main_placeholder_config is None:
+            main_placeholder_config = self.config.variants.main_placeholder
+        if main_placeholder_config is None:
+            if default is None:
+                default = self.config.variants.default
+                if default is None:
+                    with contextlib.suppress(util.general.UniquenessError):
+                        default = util.general.from_singleton(
+                            self.config.variants.variants
+                        )
+            if not (default is not None):
+                raise ValueError(
+                    "no default branch chosen for multi-variant lab, and not using placeholder main"
+                )
+
+        if main_placeholder_config is not None:
+            self.primary_project_main_placeholder_create(main_placeholder_config)
 
         def process_variant(variant, make_main):
             spec = branch_specs[variant]
@@ -612,9 +654,10 @@ class Lab[LabId, GroupId, Variant]:
                 message=msg,
             )
 
-        process_variant(default, True)
+        if default is not None:
+            process_variant(default, True)
         for variant in self.config.variants.variants:
-            if variant != default:
+            if default is None or variant != default:
                 process_variant(variant, False)
 
     @functools.cached_property
