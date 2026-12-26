@@ -115,6 +115,7 @@ def disable_project_features(project):
     project.model_registry_access_level = "disabled"
     project.emails_disabled = False
     project.permissions = {"project_access": None, "group_access": None}
+    project.save()
 
 
 def protect_tags(
