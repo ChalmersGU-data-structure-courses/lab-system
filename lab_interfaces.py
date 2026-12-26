@@ -838,6 +838,12 @@ class LabConfig[GroupId, Outcome, Variant]:
     repository: RepositoryConfig = RepositoryConfig()
     """Configuration of git repositories used for the lab."""
 
+    enable_jobs: bool = False
+    """
+    Configure primary and student projects for CI.
+    This enables jobs and shared runners.
+    """
+
     outcomes: OutcomesConfig[Outcome] = OutcomesConfig[DefaultOutcome].from_enum_spec()
     """Configuration of the possible grading outcomes of submissions."""
 
