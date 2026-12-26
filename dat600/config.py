@@ -138,27 +138,28 @@ class VariantA2(util.enum.EnumSpec[VariantSpec]):
 
 # ACTION (TODO): Fill in from lab description.
 a2_variant_instructions = """\
-## Choose a lab variant
+## A2: choose a variant
 
-This lab comes in three variants:
-* An EDSL with a deep and a shallow embedding, and laws
-* GPS track smoothing
-* A toy CRDT
+A2 comes in three variants (options):
+* (a) an EDSL with a deep and a shallow embedding, and laws,
+* (b) GPS track smoothing,
+* (c) a toy CRDT.
 
-You can choose which variant to work with!
-Each variant is a protected branch (`edsl`, `gps`, `crdt`); you can view them [here](-/branches), but not modify them.
+Choose which variant to work with!
+Each variant has a protected starter branch (`starter-edsl`, `starter-gpd`, `starter-crdt`).
+Have a look at them in your GitLab project.
 
 ### How to switch to a variant
 
-These git instructions make branch `main` point to a variant `<variant>`.
+These git instructions make branch `main` point to a starter branch `starter-<variant>`.
 Run them in the command line after you cloned the repository and decided which variant to work with.
 
-**Note**: Remember to replace `<variant>` by the variant branch you want to start from.
+**Note**: Remember to replace `<variant>` by variant you want to start from.
 
 **Warning**: This will erase all previous work on branch `main`.
 
 ```shell
-git switch --force-create main origin/<variant>
+git switch --force-create main origin/starter-<variant>
 git push --set-upstream --force origin main
 ```
 
@@ -168,7 +169,7 @@ It is possible to work with variants without changing the `main` branch.
 For this, just create your own branch from the desired variant:
 
 ```shell
-git switch --create <my-work-branch> origin/<variant>
+git switch --create <my-work-branch> origin/starter-<variant>
 git push --set-upstream <my-work-branch> origin
 ```
 """

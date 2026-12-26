@@ -529,20 +529,22 @@ class MainPlaceholderConfig:
 ## Choose a lab variant
 
 This lab comes in several variants.
-You can choose which variant to work with!
-Each variant is a protected branch; you can view them [here](-/branches), but not modify them.
+Choose which one to work with!
+
+Each variant has a protected problem branch.
+You can view in your GitLab project (currently, you are viewing branch `main`).
 
 ### How to switch to a variant
 
-These git instructions make branch `main` point to a variant `<variant>`.
+These git instructions make branch `main` point to a problem branch `problem-<variant>`.
 Run them in the command line after you cloned the repository and decided which variant to work with.
 
-**Note**: Remember to replace `<variant>` by the variant branch you want to start from.
+**Note**: Remember to replace `<variant>` by variant you want to work with.
 
 **Warning**: This will erase all previous work on branch `main`.
 
 ```shell
-git switch --force-create main origin/<variant>
+git switch --force-create main origin/problem-<variant>
 git push --set-upstream --force origin main
 ```
 
@@ -552,7 +554,7 @@ It is possible to work with variants without changing the `main` branch.
 For this, just create your own branch from the desired variant:
 
 ```shell
-git switch --create <my-work-branch> origin/<variant>
+git switch --create <my-work-branch> origin/problem-<variant>
 git push --set-upstream <my-work-branch> origin
 ```
 """
