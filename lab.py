@@ -502,37 +502,7 @@ class Lab[LabId, GroupId, Variant]:
                 return {"description": outer.name_semantic}
 
             def initialize(self):
-                self.get.lfs_enabled = False
-                self.get.wiki_enabled = False
-                self.get.packages_enabled = False
-                self.get.jobs_enabled = False
-                self.get.snippets_enabled = False
-                self.get.container_registry_enabled = False
-                self.get.service_desk_enabled = False
-                self.get.shared_runners_enabled = False
-                self.get.ci_forward_deployment_enabled = False
-                self.get.ci_job_token_scope_enabled = False
-                self.get.public_jobs = False
-                self.get.remove_source_branch_after_merge = False
-                self.get.auto_devops_enabled = False
-                self.get.keep_latest_artifact = False
-                self.get.requirements_enabled = False
-                self.get.security_and_compliance_enabled = False
-                self.get.request_access_enabled = False
-                self.get.analytics_access_level = "disabled"
-                self.get.operations_access_level = "disabled"
-                self.get.releases_access_level = "disabled"
-                self.get.pages_access_level = "disabled"
-                self.get.security_and_compliance_access_level = "disabled"
-                self.get.environments_access_level = "disabled"
-                self.get.feature_flags_access_level = "disabled"
-                self.get.infrastructure_access_level = "disabled"
-                self.get.monitor_access_level = "disabled"
-                self.get.model_experiments_access_level = "disabled"
-                self.get.model_registry_access_level = "disabled"
-                self.get.emails_disabled = False
-                self.get.permissions = {"project_access": None, "group_access": None}
-                self.get.save()
+                gitlab_.tools.disable_project_features(self.get)
 
         return CachedPrimaryProject(
             gl=self.gl,
@@ -540,6 +510,12 @@ class Lab[LabId, GroupId, Variant]:
             name="Primary repository",
             logger=self.logger,
         )
+
+    def primary_project_enable_ci(self):
+        project = self.primary_project.get
+        project.jobs_enabled = True
+        project.shared_runners_enabled = True
+        project.save()
 
     def primary_project_branch_create(
         self,
@@ -652,6 +628,17 @@ class Lab[LabId, GroupId, Variant]:
         class CachedCollectionProject(gitlab_.tools.CachedProject):
             def parent(self):
                 return outer.gitlab_group.get
+
+            def creation_data_extra(self):
+                sentences = [
+                    "This project collects all submissions, requests, and their handling by the lab system in one repository.",
+                    "Tags for individual groups are prefixed by their full id.",
+                    "Useful to clone for offline grading.",
+                ]
+                return {"description": " ".join(sentences)}
+
+            def initialize(self):
+                gitlab_.tools.disable_project_features(self.get)
 
         return CachedCollectionProject(
             gl=self.gl,
@@ -1823,9 +1810,14 @@ class Lab[LabId, GroupId, Variant]:
         self.groups_create_desired()
         self.sync_students_to_gitlab()
 
-    def deploy_via_lab_sources_and_canvas(self):
+    def deploy_via_lab_sources_and_canvas(self, enable_jobs: bool = False):
         """
         Perform all steps to deploy a lab in sequence.
+
+        Arguments:
+        * enable_jobs:
+          Configure primary and student projects for CI.
+          This enables jobs and shared runners.
 
         Steps:
         - creating a new project for the lab in the course

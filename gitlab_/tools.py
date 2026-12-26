@@ -79,6 +79,44 @@ def wait_for_fork(gl, project, fork_poll_interval=0.5, check_immediately=True):
     return project
 
 
+def disable_project_features(project):
+    """
+    Disables potentially distracting features in projects.
+    Useful for creating student projects.
+    If you need a specific feature, you can use this function and enable that feature afterwards.
+    """
+    project.lfs_enabled = False
+    project.wiki_enabled = False
+    project.packages_enabled = False
+    project.jobs_enabled = False
+    project.snippets_enabled = False
+    project.container_registry_enabled = False
+    project.service_desk_enabled = False
+    project.shared_runners_enabled = False
+    project.ci_forward_deployment_enabled = False
+    project.ci_job_token_scope_enabled = False
+    project.public_jobs = False
+    project.remove_source_branch_after_merge = False
+    project.auto_devops_enabled = False
+    project.keep_latest_artifact = False
+    project.requirements_enabled = False
+    project.security_and_compliance_enabled = False
+    project.request_access_enabled = False
+    project.analytics_access_level = "disabled"
+    project.operations_access_level = "disabled"
+    project.releases_access_level = "disabled"
+    project.pages_access_level = "disabled"
+    project.security_and_compliance_access_level = "disabled"
+    project.environments_access_level = "disabled"
+    project.feature_flags_access_level = "disabled"
+    project.infrastructure_access_level = "disabled"
+    project.monitor_access_level = "disabled"
+    project.model_experiments_access_level = "disabled"
+    project.model_registry_access_level = "disabled"
+    project.emails_disabled = False
+    project.permissions = {"project_access": None, "group_access": None}
+
+
 def protect_tags(
     gl,
     project,
