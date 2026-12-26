@@ -511,6 +511,12 @@ class Lab[LabId, GroupId, Variant]:
             logger=self.logger,
         )
 
+    def primary_project_enable_ci(self):
+        project = self.primary_project.get
+        project.jobs_enabled = True
+        project.shared_runners_enabled = True
+        project.save()
+
     def primary_project_branch_create(
         self,
         source,
@@ -1804,9 +1810,14 @@ class Lab[LabId, GroupId, Variant]:
         self.groups_create_desired()
         self.sync_students_to_gitlab()
 
-    def deploy_via_lab_sources_and_canvas(self):
+    def deploy_via_lab_sources_and_canvas(self, enable_jobs: bool = False):
         """
         Perform all steps to deploy a lab in sequence.
+
+        Arguments:
+        * enable_jobs:
+          Configure primary and student projects for CI.
+          This enables jobs and shared runners.
 
         Steps:
         - creating a new project for the lab in the course
