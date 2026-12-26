@@ -31,6 +31,7 @@ from lab_interfaces import (
     GroupSetConfig,
     LabConfig,
     LabIdConfig,
+    MainPlaceholderConfig,
     OutcomesConfig,
     OutcomeSpec,
     RegexRequestMatcher,
@@ -135,10 +136,52 @@ class VariantA2(util.enum.EnumSpec[VariantSpec]):
     CRDT = VariantSpec(name="CRDT", branch="crdt")
 
 
+# ACTION (TODO): Fill in from lab description.
+a2_variant_instructions = """\
+## A2: choose a variant
+
+A2 comes in three variants (options):
+* (a) an EDSL with a deep and a shallow embedding, and laws,
+* (b) GPS track smoothing,
+* (c) a toy CRDT.
+
+Choose which variant to work with!
+Each variant has a protected starter branch (`starter-edsl`, `starter-gpd`, `starter-crdt`).
+Have a look at them in your GitLab project.
+
+### How to switch to a variant
+
+These git instructions make branch `main` point to a starter branch `starter-<variant>`.
+Run them in the command line after you cloned the repository and decided which variant to work with.
+
+**Note**: Remember to replace `<variant>` by variant you want to start from.
+
+**Warning**: This will erase all previous work on branch `main`.
+
+```shell
+git switch --force-create main origin/starter-<variant>
+git push --set-upstream --force origin main
+```
+
+### Working with several variants
+
+It is possible to work with variants without changing the `main` branch.
+For this, just create your own branch from the desired variant:
+
+```shell
+git switch --create <my-work-branch> origin/starter-<variant>
+git push --set-upstream <my-work-branch> origin
+```
+"""
+
+
 variants: dict[LabId, VariantsConfig[StandardVariant | VariantA2]] = {
     0: VariantsConfig.standard_variant(),
     1: VariantsConfig.standard_variant(),
-    2: VariantsConfig.from_enum_spec(VariantA2),
+    2: VariantsConfig.from_enum_spec(
+        VariantA2,
+        main_placeholder=MainPlaceholderConfig(instructions=a2_variant_instructions),
+    ),
 }
 
 
@@ -223,6 +266,7 @@ def lab_item(
         group_set=group_sets[id],
         canvas_sync=canvas_sync,
         repository=repository,
+        enable_jobs=True,
         outcomes=outcomes,
         variants=variants[id],
         has_solution=True,
