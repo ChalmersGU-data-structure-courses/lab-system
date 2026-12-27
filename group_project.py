@@ -528,6 +528,7 @@ class RequestAndResponses:
         )
 
     MAX_ISSUE_DESCRIPTION_SIZE: ClassVar[int] = 64 * 1024
+    MAX_TAG_MESSAGE_SIZE: ClassVar[int] = 16 * 1024
 
     def post_response_issue(
         self,
@@ -632,9 +633,24 @@ class RequestAndResponses:
         self.logger.info(f"Processing request {self.request_name}{where}.")
 
         # Create tag <full group id>/<request name>/tag copying the request tag.
+        # GitPython passes the tag message on the command line, so an oversized
+        # message would exceed the OS argument length limit and crash the lab system.
+        # Truncate such messages first.
+        message = util.git.tag_message(self.repo_remote_tag)
+        if (
+            message is not None
+            and len(message) > RequestAndResponses.MAX_TAG_MESSAGE_SIZE
+        ):
+            self.logger.warning(
+                "Submission tag message is too long and has to be truncated. "
+                f"Original message size: {len(message)}"
+            )
+            message = (
+                message[: RequestAndResponses.MAX_TAG_MESSAGE_SIZE] + " [truncated]"
+            )
         self.repo_tag_create(
             ref=self.repo_remote_commit,
-            message=util.git.tag_message(self.repo_remote_tag),
+            message=message,
             force=True,
         )
 
