@@ -67,7 +67,9 @@ group_sets: dict[LabId, None | GroupSetConfig[GroupId]] = {
     2: GroupSetConfig[GroupId](
         name=util.print_parse.regex_int("Lab group {}", flags=re.IGNORECASE),
         canvas_group_set_name="Lab A2: groups",
+
     ),
+    3:None
 }
 
 
@@ -146,7 +148,7 @@ A2 comes in three variants (options):
 * (c) a toy CRDT.
 
 Choose which variant to work with!
-Each variant has a protected starter branch (`starter-edsl`, `starter-gpd`, `starter-crdt`).
+Each variant has a protected starter branch (`starter-edsl`, `starter-gps`, `starter-crdt`).
 Have a look at them in your GitLab project.
 
 ### How to switch to a variant
@@ -170,7 +172,7 @@ For this, just create your own branch from the desired variant:
 
 ```shell
 git switch --create <my-work-branch> origin/starter-<variant>
-git push --set-upstream <my-work-branch> origin
+git push --set-upstream origin <my-work-branch> 
 ```
 """
 
@@ -182,6 +184,7 @@ variants: dict[LabId, VariantsConfig[StandardVariant | VariantA2]] = {
         VariantA2,
         main_placeholder=MainPlaceholderConfig(instructions=a2_variant_instructions),
     ),
+    3: VariantsConfig.standard_variant()
 }
 
 
@@ -199,14 +202,40 @@ names_semantic = {
     0: "your first submission",
     1: "an expression language with let",
     2: "a project with a parser front end",
+    3: "a test project for the lab system"
 }
 
+deadlines = {
+    0 : datetime.datetime(27,1,19,17) , 
+    1 : datetime.datetime(27,2,2 ,17) ,
+    2 : datetime.datetime(27,3,2 ,17) ,
+    3 : datetime.datetime(26,12,30,18)  ,
+    }
+
+def is_late(r):
+   deadline = r.deadline
+   date = r.date
+   return deadline > date
+
+def late_response (r):
+    r.post_response_issue(r.submission_failure_response_key, description="This submission is past the deadline, and marked not accepted and no review needed. If you think there has been a mistake, please contact the teaching team.")
+    return {"accepted":False , "review_needed":False}
+
+
+def check_deadline (r):
+    if is_late(r):
+        return late_response(r)
+    else: 
+        return (super().handle_request(r))
 
 class SubmissionHandler(handlers.general.SubmissionHandlerTesting):
     request_matcher = RegexRequestMatcher(
         ["sub*", "Sub*", "resub*", "Resub*"],
         "(?:(?:r|R)e)?(?:s|S)ub[^/: ]*",
     )
+    handle_request = check_deadline
+    deadline : datetime.datetime = None
+
 
 
 def build_tester_factory(subdir: Path) -> Callable:
@@ -251,6 +280,7 @@ def lab_item(
         util.this_dir.this_dir.parent / "dat600-dit148" / "labs" / lab_id.name.print(id)
     )
     name_semantic = names_semantic[id]
+    deadline = deadlines[id]
 
     if lab_id == 0:
         canvas_assignment = None
@@ -291,6 +321,8 @@ labs: list[tuple[LabId, LabConfig]] = [
     lab_item(0,  True      , False,       15),
     lab_item(1,  True      , False,       15),
     lab_item(2,  True      , False,       15),
+    #Following only for testing purposes:
+    lab_item(3,  True      , False,       15),
     # fmt: on
 ]
 
