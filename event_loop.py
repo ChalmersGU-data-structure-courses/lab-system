@@ -1,10 +1,12 @@
 import contextlib
 import datetime
 import faulthandler
+import functools
 import logging
 import threading
 
 import events
+import lab_refresh_timer
 import util.general
 import util.print_parse
 import util.ssh
@@ -12,6 +14,7 @@ import util.subsuming_queue
 import util.threading
 import util.url
 import webhook_listener
+
 
 logger = logging.getLogger(__name__)
 
@@ -27,8 +30,8 @@ def run(
     This method only returns after an event of
     kind TerminateProgram has been processed.
 
-    The event loop starts with processing of all labs.
-    So it is unnecessary to prefix it with a call to initial_run.
+    At start, a lab is refreshed only if its configured refresh period
+    since its last persisted refresh has elapsed (or no such time is stored).
 
     Arguments:
     * courses:
@@ -163,29 +166,48 @@ def run(
                         util.threading.timer_manager(course.sync_timer)
                     )
 
-        # Set up lab refresh event timers and add initial lab refreshes.
+        # Set up lab refresh event timers and schedule refreshes by persisted last-refresh times.
         def refresh_lab(lab, full: bool):
-            event = lab.course.program_event(lab.course_event(events.RefreshLab()))
             method = lab.initial_run if full else lab.refresh_lab
-            event_queue.add((event, method))
+            last_refresh = lab_refresh_timer.last_refresh_path(lab)
+            event = lab.course.program_event(lab.course_event(events.RefreshLab()))
+            event_queue.add(
+                (
+                    event,
+                    functools.partial(
+                        lab_refresh_timer.run_refresh_and_record,
+                        last_refresh,
+                        method,
+                    ),
+                )
+            )
 
-        delay = datetime.timedelta()
+        stagger = datetime.timedelta()
         for c in courses:
             for lab in c.labs.values():
                 if lab.config.request_handlers:
-                    refresh_lab(lab, True)
-                    if lab.config.refresh_period is not None:
-                        refresh_timer = util.threading.Timer(
-                            lab.config.refresh_period + delay,
-                            refresh_lab,
+                    plan = lab_refresh_timer.plan_refresh(
+                        lab.config.refresh_period,
+                        lab_refresh_timer.read_last_refresh(
+                            lab_refresh_timer.last_refresh_path(lab)
+                        ),
+                        datetime.datetime.now(datetime.timezone.utc),
+                        stagger,
+                    )
+                    if plan.refresh_now:
+                        refresh_lab(lab, plan.full_refresh)
+                    if plan.timer_first_delay is not None:
+                        refresh_timer = lab_refresh_timer.RepeatingTimer(
+                            first_delay=plan.timer_first_delay,
+                            period=lab.config.refresh_period,
+                            function=refresh_lab,
                             args=[lab, False],
                             name=f"lab-refresh-timer<{c.config.gitlab_path}, {lab.name}>",
-                            repeat=True,
                         )
                         thread_managers.append(
-                            util.threading.timer_manager(refresh_timer)
+                            lab_refresh_timer.timer_manager(refresh_timer)
                         )
-                        delay += c.config.first_lab_refresh_delay
+                        stagger += c.config.first_lab_refresh_delay
 
         # Start the threads.
         for manager in thread_managers:
